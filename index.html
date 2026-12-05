@@ -1,0 +1,1813 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Pessoal - Clima, UFC & Cruzeiro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0f19;
+            color: #f8fafc;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(71, 85, 105, 0.6);
+            border-radius: 9999px;
+        }
+        .glass-card {
+            background: rgba(17, 24, 39, 0.78);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .weather-gradient {
+            background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 50%, #3b82f6 100%);
+        }
+        .ufc-gradient {
+            background: linear-gradient(135deg, #7f1d1d 0%, #991b1b 45%, #111827 100%);
+        }
+        .cruzeiro-gradient {
+            background: linear-gradient(135deg, #002776 0%, #003399 55%, #0f172a 100%);
+        }
+        .tab-panel {
+            animation: fadeIn 0.22s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        select.city-select option {
+            background-color: #0f172a;
+            color: #f8fafc;
+        }
+    </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-blue-500 selection:text-white pb-10">
+
+    <!-- Cabeçalho Superior Compacto -->
+    <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#0b0f19]/95 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 flex flex-col gap-2.5">
+            <!-- Linha 1: Título + Status Compacto + Botão Atualizar -->
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-600 to-sky-400 flex items-center justify-center shadow-lg shadow-blue-500/20 shrink-0">
+                        <i data-lucide="layout-dashboard" class="w-4 h-4 text-white"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-sm sm:text-base font-bold tracking-tight text-white truncate">Meu Hub Pessoal</h1>
+                            <span id="sync-status-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
+                                <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                                <span id="last-updated-text">Sincronizando...</span>
+                            </span>
+                        </div>
+                        <p id="current-date" class="text-[11px] text-slate-400 capitalize truncate">Carregando data...</p>
+                    </div>
+                </div>
+
+                <button id="refresh-all-btn" onclick="refreshAllData()" title="Atualizar tudo agora" class="p-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition active:scale-95 shrink-0">
+                    <i id="refresh-icon" data-lucide="refresh-cw" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Alerta de Erro (Só aparece se falhar alguma API) -->
+            <div id="sync-error-banner" class="hidden rounded-xl border border-red-500/40 bg-red-950/50 px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] text-red-200">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-red-400 shrink-0"></i>
+                    <span id="sync-error-msg" class="truncate">Falha parcial ao atualizar os dados.</span>
+                </div>
+                <button onclick="refreshAllData()" class="font-bold underline text-red-300 hover:text-white shrink-0">Tentar novamente</button>
+            </div>
+
+            <!-- Switch Principal: Clima (Esquerda/Padrão) | UFC (Meio) | Cruzeiro (Direita) -->
+            <div class="w-full max-w-lg mx-auto">
+                <div class="grid grid-cols-3 p-1 rounded-2xl bg-slate-900/95 border border-slate-800 shadow-inner gap-1" role="tablist">
+                    <button id="tab-weather" onclick="switchTab('weather')" role="tab" aria-selected="true"
+                        class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 bg-blue-600 text-white shadow-lg shadow-blue-600/25">
+                        <i data-lucide="cloud-sun" class="w-4 h-4 shrink-0"></i>
+                        <span>Clima</span>
+                    </button>
+                    <button id="tab-ufc" onclick="switchTab('ufc')" role="tab" aria-selected="false"
+                        class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 text-slate-400 hover:text-white">
+                        <i data-lucide="swords" class="w-4 h-4 shrink-0"></i>
+                        <span>UFC</span>
+                    </button>
+                    <button id="tab-cruzeiro" onclick="switchTab('cruzeiro')" role="tab" aria-selected="false"
+                        class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 text-slate-400 hover:text-white">
+                        <i data-lucide="shield" class="w-4 h-4 shrink-0"></i>
+                        <span>Cruzeiro</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-5">
+
+        <!-- ========================================================= -->
+        <!-- SEÇÃO 1 (PADRÃO): PREVISÃO DO TEMPO (COMPACTADA)          -->
+        <!-- ========================================================= -->
+        <section id="view-weather" class="tab-panel space-y-3 sm:space-y-4">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 items-stretch">
+                <!-- Card Azul Principal Compacto -->
+                <div class="lg:col-span-5 weather-gradient rounded-3xl p-4 sm:p-5 text-white shadow-xl shadow-blue-950/40 flex flex-col justify-between relative overflow-hidden">
+                    <div class="absolute -right-8 -top-8 w-36 h-36 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+
+                    <!-- Topo do Card: Seletor de Cidade + Lupa + Ícone -->
+                    <div class="relative z-10 flex items-center justify-between gap-2">
+                        <div class="relative flex-1 min-w-0">
+                            <div class="flex items-center gap-1.5 bg-white/15 hover:bg-white/20 transition rounded-xl px-2.5 py-1.5 border border-white/15">
+                                <i data-lucide="navigation" class="w-3.5 h-3.5 text-sky-200 shrink-0"></i>
+                                <select id="favorite-city-select" onchange="selectFavoriteFromDropdown(this.value)" aria-label="Selecionar cidade favorita ou GPS"
+                                    class="city-select w-full bg-transparent text-xs sm:text-sm font-bold text-white focus:outline-none cursor-pointer truncate pr-4 appearance-none">
+                                    <option value="gps">📍 Minha Localização (GPS)</option>
+                                    <option value="0">⭐ São Paulo, SP</option>
+                                    <option value="1">⭐ Belo Horizonte, MG</option>
+                                    <option value="2">⭐ Cascavel, PR</option>
+                                    <option value="3">⭐ Rio de Janeiro, RJ</option>
+                                    <option id="custom-city-option" value="custom" class="hidden">🔍 Última Busca</option>
+                                </select>
+                                <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-sky-100 pointer-events-none shrink-0 -ml-3"></i>
+                            </div>
+                        </div>
+
+                        <button onclick="toggleInlineSearch()" title="Buscar outra cidade"
+                            class="p-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/15 text-white transition active:scale-95 shrink-0">
+                            <i data-lucide="search" class="w-4 h-4"></i>
+                        </button>
+
+                        <div id="weather-main-icon" class="w-10 h-10 rounded-xl bg-white/15 backdrop-blur-md flex items-center justify-center shrink-0">
+                            <i data-lucide="sun" class="w-6 h-6 text-yellow-300"></i>
+                        </div>
+                    </div>
+
+                    <!-- Barra de Busca Inline -->
+                    <form id="city-search-form" class="hidden relative z-10 mt-2.5 flex items-center gap-1.5">
+                        <input id="city-input" type="text" placeholder="Digite o nome da cidade..."
+                            class="w-full bg-slate-950/50 border border-white/25 rounded-xl py-1.5 px-3 text-xs text-white placeholder-sky-100/70 focus:outline-none focus:border-white">
+                        <button type="submit" class="px-3 py-1.5 rounded-xl bg-white text-blue-700 font-bold text-xs hover:bg-sky-50 transition shrink-0">
+                            Buscar
+                        </button>
+                    </form>
+
+                    <!-- Condição e Temperatura Principal -->
+                    <div class="relative z-10 my-2.5 flex items-center justify-between gap-3">
+                        <div class="flex items-baseline gap-3">
+                            <span id="weather-temp" class="text-4xl sm:text-5xl font-extrabold tracking-tighter">--°</span>
+                            <div>
+                                <p id="weather-desc" class="text-xs sm:text-sm font-semibold text-white">Carregando...</p>
+                                <p class="text-[11px] text-sky-100">Sensação <span id="weather-feels" class="font-semibold">--°</span> • Máx <span id="weather-max">--°</span> Mín <span id="weather-min">--°</span></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Métricas Compactas -->
+                    <div class="relative z-10 grid grid-cols-3 gap-2 pt-2.5 border-t border-white/20 text-xs">
+                        <div class="flex items-center gap-1.5">
+                            <i data-lucide="droplets" class="w-3.5 h-3.5 text-sky-200 shrink-0"></i>
+                            <div>
+                                <p class="text-sky-200 text-[10px] leading-tight">Umidade</p>
+                                <p id="weather-humidity" class="font-bold text-xs">--%</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <i data-lucide="wind" class="w-3.5 h-3.5 text-sky-200 shrink-0"></i>
+                            <div>
+                                <p class="text-sky-200 text-[10px] leading-tight">Vento</p>
+                                <p id="weather-wind" class="font-bold text-xs">-- km/h</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <i data-lucide="umbrella" class="w-3.5 h-3.5 text-sky-200 shrink-0"></i>
+                            <div>
+                                <p class="text-sky-200 text-[10px] leading-tight">Chuva Hoje</p>
+                                <p id="weather-rain" class="font-bold text-xs">--%</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Coluna Direita: Previsão Hora a Hora + Próximos 5 Dias -->
+                <div class="lg:col-span-7 glass-card rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-4">
+                    <div>
+                        <div class="flex items-center justify-between mb-2.5">
+                            <h3 class="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
+                                <i data-lucide="clock" class="w-4 h-4 text-sky-400"></i>
+                                Previsão Hora a Hora
+                            </h3>
+                            <span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-300 border border-sky-500/20">Open-Meteo</span>
+                        </div>
+                        <div id="weather-hourly" class="grid grid-cols-6 gap-1.5 sm:gap-2"></div>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-800/80">
+                        <div class="flex items-center justify-between mb-2.5">
+                            <h3 class="text-xs sm:text-sm font-bold text-slate-200 flex items-center gap-1.5">
+                                <i data-lucide="calendar-days" class="w-4 h-4 text-blue-400"></i>
+                                Próximos 5 Dias
+                            </h3>
+                            <span class="text-[10px] text-slate-400">GFS / ECMWF</span>
+                        </div>
+                        <div id="weather-forecast" class="grid grid-cols-5 gap-1.5 sm:gap-2"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- SEÇÃO 2: RADAR UFC                                        -->
+        <!-- ========================================================= -->
+        <section id="view-ufc" class="tab-panel hidden space-y-3">
+            <div class="glass-card rounded-2xl p-1.5">
+                <div id="ufc-event-selector" class="grid grid-cols-4 gap-1.5"></div>
+            </div>
+
+            <div class="glass-card rounded-3xl overflow-hidden">
+                <div id="ufc-active-header" class="ufc-gradient p-3.5 sm:p-5 border-b border-slate-800/80">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <span id="ufc-event-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-red-500/20 text-red-200 border border-red-400/30">
+                            Próximo Evento
+                        </span>
+                        <span id="ufc-event-date" class="text-[11px] font-semibold text-red-200/90 truncate">--</span>
+                    </div>
+                    <h3 id="ufc-event-title" class="text-base sm:text-xl font-extrabold text-white tracking-tight leading-snug">--</h3>
+                    <p id="ufc-event-location" class="text-[11px] text-slate-300 mt-0.5 truncate">--</p>
+                </div>
+
+                <div id="ufc-fights-container" class="p-3 sm:p-5 space-y-4"></div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- SEÇÃO 3: CRUZEIRO ESPORTE CLUBE                           -->
+        <!-- ========================================================= -->
+        <section id="view-cruzeiro" class="tab-panel hidden space-y-3 sm:space-y-4">
+            <!-- Bloco Superior: Último Jogo & Próximo Jogo -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
+                <!-- Card Último Jogo -->
+                <div class="glass-card rounded-3xl p-4 flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-800 text-slate-300 border border-slate-700 whitespace-nowrap">
+                            <i data-lucide="history" class="w-3 h-3 text-sky-400"></i>
+                            Último Jogo
+                        </span>
+                        <span id="cru-last-comp" class="text-[11px] font-semibold text-sky-400 truncate">--</span>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 my-1">
+                        <div class="flex items-center gap-2.5 flex-1 min-w-0">
+                            <img id="cru-last-home-logo" src="" alt="" class="w-9 h-9 sm:w-10 sm:h-10 object-contain shrink-0">
+                            <span id="cru-last-home-name" class="text-xs sm:text-sm font-bold text-white truncate">--</span>
+                        </div>
+
+                        <div class="px-3 py-1.5 rounded-2xl bg-slate-950/90 border border-slate-800 flex items-center gap-2 shrink-0">
+                            <span id="cru-last-home-score" class="text-lg sm:text-xl font-extrabold text-white">-</span>
+                            <span class="text-xs text-slate-500 font-bold">x</span>
+                            <span id="cru-last-away-score" class="text-lg sm:text-xl font-extrabold text-white">-</span>
+                        </div>
+
+                        <div class="flex items-center justify-end gap-2.5 flex-1 min-w-0 text-right">
+                            <span id="cru-last-away-name" class="text-xs sm:text-sm font-bold text-white truncate">--</span>
+                            <img id="cru-last-away-logo" src="" alt="" class="w-9 h-9 sm:w-10 sm:h-10 object-contain shrink-0">
+                        </div>
+                    </div>
+
+                    <div class="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+                        <span id="cru-last-date">--</span>
+                        <span id="cru-last-venue" class="truncate max-w-[55%]">--</span>
+                    </div>
+                </div>
+
+                <!-- Card Próximo Jogo -->
+                <div class="cruzeiro-gradient rounded-3xl p-4 text-white shadow-xl shadow-blue-950/40 border border-blue-500/20 flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-1.5 mb-3">
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/15 text-white border border-white/20 whitespace-nowrap">
+                                <i data-lucide="calendar-clock" class="w-3 h-3 text-sky-300 shrink-0"></i>
+                                Próximo
+                            </span>
+                            <span id="cru-next-homeaway" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-sky-400/20 text-sky-200 border border-sky-300/30 whitespace-nowrap">
+                                --
+                            </span>
+                        </div>
+                        <span id="cru-next-comp" class="text-[11px] font-semibold text-sky-200 truncate text-right">--</span>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 my-1">
+                        <div class="flex items-center gap-2.5 flex-1 min-w-0">
+                            <img id="cru-next-home-logo" src="" alt="" class="w-9 h-9 sm:w-10 sm:h-10 object-contain shrink-0">
+                            <div class="min-w-0">
+                                <p id="cru-next-home-name" class="text-xs sm:text-sm font-bold text-white truncate">--</p>
+                                <p class="text-[10px] text-sky-200/80">Mandante</p>
+                            </div>
+                        </div>
+
+                        <div class="px-2.5 py-1 rounded-xl bg-white/10 border border-white/15 text-xs font-black tracking-wider text-sky-200 shrink-0">
+                            VS
+                        </div>
+
+                        <div class="flex items-center justify-end gap-2.5 flex-1 min-w-0 text-right">
+                            <div class="min-w-0">
+                                <p id="cru-next-away-name" class="text-xs sm:text-sm font-bold text-white truncate">--</p>
+                                <p class="text-[10px] text-sky-200/80">Visitante</p>
+                            </div>
+                            <img id="cru-next-away-logo" src="" alt="" class="w-9 h-9 sm:w-10 sm:h-10 object-contain shrink-0">
+                        </div>
+                    </div>
+
+                    <div class="mt-3 pt-2.5 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-[11px] text-sky-100">
+                        <div>
+                            <p id="cru-next-date" class="font-semibold">--</p>
+                            <p id="cru-next-venue" class="text-[10px] text-sky-200/80 truncate">--</p>
+                        </div>
+                        <span id="cru-next-leg" class="px-2.5 py-1 rounded-lg bg-slate-950/50 border border-white/15 text-[10px] font-bold text-sky-200 whitespace-nowrap">
+                            --
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bloco Inferior: Tabela Completa do Brasileirão & Copas -->
+            <div class="glass-card rounded-3xl p-4 sm:p-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-xl bg-[#003399] flex items-center justify-center border border-blue-400/30 font-black text-xs text-white shrink-0">
+                            CEC
+                        </div>
+                        <div>
+                            <h3 class="text-sm sm:text-base font-bold text-white">Competições da Temporada</h3>
+                            <p class="text-[11px] text-slate-400">Tabela completa da Série A e acompanhamento de copas</p>
+                        </div>
+                    </div>
+
+                    <!-- Seletor Dinâmico de Competições -->
+                    <div id="cru-comp-tabs" class="grid grid-cols-3 p-1 rounded-xl bg-slate-950/90 border border-slate-800 gap-1"></div>
+                </div>
+
+                <!-- Painel 1: Brasileirão Série A (Todos os 20 Times) -->
+                <div id="cru-panel-brasileirao" class="w-full">
+                    <table class="w-full text-left border-collapse text-[11px] sm:text-xs tabular-nums">
+                        <thead>
+                            <tr class="border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-400">
+                                <th class="py-2 pl-1 pr-0.5">#</th>
+                                <th class="py-2 px-1">Clube</th>
+                                <th class="py-2 px-1 text-center text-white font-bold">P</th>
+                                <th class="py-2 px-1 text-center">J</th>
+                                <th class="py-2 px-1 text-center">V</th>
+                                <th class="py-2 px-1 text-center">E</th>
+                                <th class="py-2 px-1 text-center">D</th>
+                                <th class="py-2 pl-1 pr-1 text-right">SG</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cru-brasileirao-tbody" class="divide-y divide-slate-800/60"></tbody>
+                    </table>
+                    <div class="mt-3 pt-2.5 border-t border-slate-800/70 flex flex-wrap items-center gap-3 text-[10px] text-slate-400">
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-500"></span> Libertadores</span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-400"></span> Pré-Libertadores</span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Sul-Americana</span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-red-500"></span> Rebaixamento (Z4)</span>
+                    </div>
+                </div>
+
+                <!-- Painel 2: Libertadores -->
+                <div id="cru-panel-libertadores" class="hidden space-y-3"></div>
+
+                <!-- Painel 3: Sul-Americana -->
+                <div id="cru-panel-sudamericana" class="hidden space-y-3"></div>
+
+                <!-- Painel 4: Copa do Brasil -->
+                <div id="cru-panel-copadobrasil" class="hidden space-y-3"></div>
+            </div>
+        </section>
+
+        <!-- Rodapé Minimalista -->
+        <footer class="mt-6 pt-4 border-t border-slate-800/60 text-center text-[11px] text-slate-500">
+            <p>Dashboard Pessoal • Clima (Open-Meteo), UFC & Cruzeiro Esporte Clube (ESPN)</p>
+        </footer>
+    </main>
+
+    <script>
+        // ==========================================
+        // 0. UTILITÁRIOS, ABAS & STATUS DE SINCRONIZAÇÃO
+        // ==========================================
+        let syncErrors = [];
+
+        function safeCreateIcons() {
+            try {
+                if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                    window.lucide.createIcons();
+                }
+            } catch (e) {}
+        }
+
+        function updateHeaderDate() {
+            const now = new Date();
+            const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+            const formatted = now.toLocaleDateString('pt-BR', options);
+            const el = document.getElementById('current-date');
+            if (el) el.textContent = formatted.charAt(0).toUpperCase() + formatted.slice(1);
+        }
+
+        function switchTab(tabName) {
+            const tabs = {
+                weather: { btn: document.getElementById('tab-weather'), view: document.getElementById('view-weather'), activeCls: 'bg-blue-600 text-white shadow-lg shadow-blue-600/25' },
+                ufc: { btn: document.getElementById('tab-ufc'), view: document.getElementById('view-ufc'), activeCls: 'bg-red-600 text-white shadow-lg shadow-red-600/25' },
+                cruzeiro: { btn: document.getElementById('tab-cruzeiro'), view: document.getElementById('view-cruzeiro'), activeCls: 'bg-[#003399] text-white shadow-lg shadow-blue-900/40' }
+            };
+
+            Object.keys(tabs).forEach(key => {
+                const item = tabs[key];
+                if (!item.btn || !item.view) return;
+                if (key === tabName) {
+                    item.view.classList.remove('hidden');
+                    item.btn.className = `flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 ${item.activeCls}`;
+                    item.btn.setAttribute('aria-selected', 'true');
+                } else {
+                    item.view.classList.add('hidden');
+                    item.btn.className = 'flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 text-slate-400 hover:text-white';
+                    item.btn.setAttribute('aria-selected', 'false');
+                }
+            });
+            safeCreateIcons();
+        }
+
+        function setSyncStatus(state, errorMessage = '') {
+            const badge = document.getElementById('sync-status-badge');
+            const dot = document.getElementById('sync-dot');
+            const text = document.getElementById('last-updated-text');
+            const errBanner = document.getElementById('sync-error-banner');
+            const errMsg = document.getElementById('sync-error-msg');
+            const icon = document.getElementById('refresh-icon');
+
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+            if (state === 'loading') {
+                if (icon) icon.classList.add('animate-spin');
+                badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping';
+                text.textContent = 'Atualizando...';
+                errBanner.classList.add('hidden');
+            } else if (state === 'error') {
+                if (icon) icon.classList.remove('animate-spin');
+                badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-500/15 text-red-300 border border-red-500/30 shrink-0';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-red-400';
+                text.textContent = `Falha (${timeStr})`;
+                errMsg.textContent = errorMessage || 'Falha parcial ao atualizar os dados.';
+                errBanner.classList.remove('hidden');
+            } else {
+                if (icon) icon.classList.remove('animate-spin');
+                badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+                text.textContent = `Atualizado ${timeStr}`;
+                errBanner.classList.add('hidden');
+            }
+        }
+
+        async function refreshAllData() {
+            syncErrors = [];
+            setSyncStatus('loading');
+            try {
+                await Promise.all([
+                    fetchWeather(currentLocation.lat, currentLocation.lon, currentLocation.label, currentLocation.mode, currentLocation.favIndex),
+                    fetchUfcFromEspn(),
+                    fetchCruzeiroFromEspn()
+                ]);
+                if (syncErrors.length > 0) {
+                    setSyncStatus('error', syncErrors.join(' • '));
+                } else {
+                    setSyncStatus('success');
+                }
+            } catch (e) {
+                setSyncStatus('error', 'Erro inesperado ao sincronizar.');
+            }
+        }
+
+        // ==========================================
+        // 1. MÓDULO DE PREVISÃO DO TEMPO (OPEN-METEO)
+        // ==========================================
+        const favoriteCities = [
+            { name: 'São Paulo', label: 'São Paulo, SP', lat: -23.5505, lon: -46.6333 },
+            { name: 'Belo Horizonte', label: 'Belo Horizonte, MG', lat: -19.9167, lon: -43.9345 },
+            { name: 'Cascavel', label: 'Cascavel, PR', lat: -24.9578, lon: -53.4595 },
+            { name: 'Rio de Janeiro', label: 'Rio de Janeiro, RJ', lat: -22.9068, lon: -43.1729 }
+        ];
+
+        let currentLocation = {
+            lat: -23.5505,
+            lon: -46.6333,
+            label: 'São Paulo, SP',
+            mode: 'favorite',
+            favIndex: 0
+        };
+
+        let lastCustomCity = null;
+
+        function toggleInlineSearch() {
+            const form = document.getElementById('city-search-form');
+            form.classList.toggle('hidden');
+            if (!form.classList.contains('hidden')) {
+                document.getElementById('city-input').focus();
+            }
+        }
+
+        function updateCityDropdownUI(mode, favIndex, label) {
+            const select = document.getElementById('favorite-city-select');
+            const customOpt = document.getElementById('custom-city-option');
+
+            if (mode === 'gps') {
+                select.options[0].text = `📍 ${label}`;
+                select.value = 'gps';
+            } else if (mode === 'favorite') {
+                select.value = String(favIndex);
+            } else {
+                lastCustomCity = { lat: currentLocation.lat, lon: currentLocation.lon, label };
+                customOpt.text = `🔍 ${label}`;
+                customOpt.classList.remove('hidden');
+                select.value = 'custom';
+            }
+        }
+
+        function getWeatherInfo(code) {
+            if (code === 0) return { desc: 'Céu Limpo', icon: 'sun', color: 'text-yellow-300' };
+            if (code === 1 || code === 2) return { desc: 'Parcialmente Nublado', icon: 'cloud-sun', color: 'text-amber-200' };
+            if (code === 3) return { desc: 'Nublado', icon: 'cloud', color: 'text-slate-200' };
+            if (code === 45 || code === 48) return { desc: 'Neblina', icon: 'cloud-fog', color: 'text-slate-300' };
+            if (code >= 51 && code <= 57) return { desc: 'Garoa Leve', icon: 'cloud-drizzle', color: 'text-sky-200' };
+            if (code >= 61 && code <= 67) return { desc: 'Chuva', icon: 'cloud-rain', color: 'text-sky-300' };
+            if (code >= 71 && code <= 77) return { desc: 'Neve', icon: 'snowflake', color: 'text-white' };
+            if (code >= 80 && code <= 82) return { desc: 'Pancadas de Chuva', icon: 'cloud-rain-wind', color: 'text-blue-200' };
+            if (code >= 95) return { desc: 'Tempestade', icon: 'cloud-lightning', color: 'text-yellow-300' };
+            return { desc: 'Tempo Estável', icon: 'sun', color: 'text-yellow-300' };
+        }
+
+        async function fetchWeather(lat, lon, displayName, mode = 'favorite', favIndex = 0) {
+            currentLocation = { lat, lon, label: displayName, mode, favIndex };
+            updateCityDropdownUI(mode, favIndex, displayName);
+
+            try {
+                const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto`;
+                const response = await fetch(url);
+                if (!response.ok) throw new Error('Erro HTTP na API de clima');
+                const data = await response.json();
+
+                const current = data.current;
+                const daily = data.daily;
+                const hourly = data.hourly;
+                const weatherMeta = getWeatherInfo(current.weather_code);
+
+                document.getElementById('weather-temp').textContent = `${Math.round(current.temperature_2m)}°`;
+                document.getElementById('weather-desc').textContent = weatherMeta.desc;
+                document.getElementById('weather-feels').textContent = `${Math.round(current.apparent_temperature)}°`;
+                document.getElementById('weather-max').textContent = `${Math.round(daily.temperature_2m_max[0])}°`;
+                document.getElementById('weather-min').textContent = `${Math.round(daily.temperature_2m_min[0])}°`;
+                document.getElementById('weather-humidity').textContent = `${current.relative_humidity_2m}%`;
+                document.getElementById('weather-wind').textContent = `${Math.round(current.wind_speed_10m)} km/h`;
+                document.getElementById('weather-rain').textContent = `${daily.precipitation_probability_max[0] ?? 0}%`;
+
+                document.getElementById('weather-main-icon').innerHTML = `<i data-lucide="${weatherMeta.icon}" class="w-6 h-6 ${weatherMeta.color}"></i>`;
+
+                // Previsão Hora a Hora (6 Colunas em Linha Única)
+                const hourlyContainer = document.getElementById('weather-hourly');
+                hourlyContainer.innerHTML = '';
+                const nowIsoPrefix = current.time.slice(0, 13);
+                let startIndex = hourly.time.findIndex(t => t.startsWith(nowIsoPrefix));
+                if (startIndex === -1) startIndex = 0;
+
+                for (let i = startIndex; i < Math.min(startIndex + 6, hourly.time.length); i++) {
+                    const hourLabel = i === startIndex ? 'Agora' : `${hourly.time[i].slice(11, 13)}h`;
+                    const hMeta = getWeatherInfo(hourly.weather_code[i]);
+                    const hTemp = Math.round(hourly.temperature_2m[i]);
+                    const hPop = hourly.precipitation_probability[i] ?? 0;
+                    const isNow = i === startIndex;
+
+                    hourlyContainer.innerHTML += `
+                        <div class="rounded-2xl py-2.5 px-1 border text-center flex flex-col items-center justify-between transition ${isNow ? 'bg-blue-600/25 border-blue-400/50 shadow-md shadow-blue-950/40' : 'bg-slate-900/75 border-slate-800/80'}">
+                            <span class="text-[10px] font-bold ${isNow ? 'text-sky-300' : 'text-slate-400'}">${hourLabel}</span>
+                            <i data-lucide="${hMeta.icon}" class="w-5 h-5 my-1.5 ${hMeta.color}"></i>
+                            <span class="text-xs sm:text-sm font-extrabold text-white">${hTemp}°</span>
+                            <span class="text-[9px] font-semibold text-sky-400 mt-0.5">${hPop}%</span>
+                        </div>
+                    `;
+                }
+
+                // Previsão Próximos 5 Dias (5 Colunas em Linha Única)
+                const forecastContainer = document.getElementById('weather-forecast');
+                forecastContainer.innerHTML = '';
+                const weekDays = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+                for (let i = 1; i <= 5; i++) {
+                    const dateObj = new Date(daily.time[i] + 'T12:00:00');
+                    const dayName = i === 1 ? 'Amanhã' : weekDays[dateObj.getDay()];
+                    const dMeta = getWeatherInfo(daily.weather_code[i]);
+                    const maxT = Math.round(daily.temperature_2m_max[i]);
+                    const minT = Math.round(daily.temperature_2m_min[i]);
+                    const pop = daily.precipitation_probability_max[i] ?? 0;
+
+                    forecastContainer.innerHTML += `
+                        <div class="rounded-2xl py-2.5 px-1 bg-slate-900/75 border border-slate-800/80 text-center flex flex-col items-center justify-between">
+                            <span class="text-[10px] font-bold text-slate-300 truncate max-w-full">${dayName}</span>
+                            <i data-lucide="${dMeta.icon}" class="w-5 h-5 my-1.5 ${dMeta.color}"></i>
+                            <div class="text-[10px] sm:text-xs font-bold leading-tight">
+                                <span class="text-white">${maxT}°</span> <span class="text-slate-500">${minT}°</span>
+                            </div>
+                            <span class="text-[9px] font-semibold text-sky-400 mt-0.5">${pop}%</span>
+                        </div>
+                    `;
+                }
+
+                safeCreateIcons();
+            } catch (error) {
+                console.error('Erro ao buscar clima:', error);
+                syncErrors.push('Falha ao obter clima');
+            }
+        }
+
+        function selectFavoriteFromDropdown(val) {
+            if (val === 'gps') {
+                detectUserLocation(true);
+            } else if (val === 'custom' && lastCustomCity) {
+                fetchWeather(lastCustomCity.lat, lastCustomCity.lon, lastCustomCity.label, 'custom');
+            } else {
+                const idx = parseInt(val, 10);
+                const city = favoriteCities[idx];
+                if (city) {
+                    fetchWeather(city.lat, city.lon, city.label, 'favorite', idx);
+                }
+            }
+        }
+
+        async function searchCity(query) {
+            if (!query.trim()) return;
+            try {
+                const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&language=pt&format=json`;
+                const res = await fetch(geoUrl);
+                if (!res.ok) throw new Error('Falha na geocodificação');
+                const data = await res.json();
+
+                if (data.results && data.results.length > 0) {
+                    const place = data.results[0];
+                    const favMatchIndex = favoriteCities.findIndex(
+                        f => f.name.toLowerCase() === place.name.toLowerCase()
+                    );
+
+                    document.getElementById('city-search-form').classList.add('hidden');
+                    document.getElementById('city-input').value = '';
+
+                    if (favMatchIndex !== -1) {
+                        const fav = favoriteCities[favMatchIndex];
+                        await fetchWeather(fav.lat, fav.lon, fav.label, 'favorite', favMatchIndex);
+                    } else {
+                        const label = `${place.name}${place.admin1 ? ', ' + place.admin1 : ''}`;
+                        await fetchWeather(place.latitude, place.longitude, label, 'custom');
+                    }
+                    setSyncStatus('success');
+                } else {
+                    setSyncStatus('error', `Cidade "${query}" não encontrada.`);
+                }
+            } catch (err) {
+                setSyncStatus('error', 'Erro ao buscar cidade.');
+            }
+        }
+
+        function detectUserLocation(showManualLoading = true) {
+            if (!navigator.geolocation) {
+                fetchWeather(favoriteCities[0].lat, favoriteCities[0].lon, favoriteCities[0].label, 'favorite', 0);
+                return;
+            }
+            if (showManualLoading) setSyncStatus('loading');
+
+            navigator.geolocation.getCurrentPosition(
+                async (position) => {
+                    const { latitude, longitude } = position.coords;
+                    let cityLabel = 'Localização Atual';
+                    try {
+                        const revUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=pt`;
+                        const revRes = await fetch(revUrl);
+                        if (revRes.ok) {
+                            const revData = await revRes.json();
+                            const city = revData.city || revData.locality || revData.principalSubdivision;
+                            if (city) cityLabel = `${city} (GPS)`;
+                        }
+                    } catch (e) {}
+
+                    await fetchWeather(latitude, longitude, cityLabel, 'gps');
+                    if (showManualLoading && syncErrors.length === 0) setSyncStatus('success');
+                },
+                async () => {
+                    await fetchWeather(favoriteCities[0].lat, favoriteCities[0].lon, favoriteCities[0].label, 'favorite', 0);
+                    if (showManualLoading && syncErrors.length === 0) setSyncStatus('success');
+                },
+                { timeout: 6000 }
+            );
+        }
+
+        document.getElementById('city-search-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            searchCity(document.getElementById('city-input').value);
+        });
+
+        // ==========================================
+        // 2. MÓDULO UFC (API PÚBLICA ESPN MMA)
+        // ==========================================
+        let ufcTimeline = [];
+        let selectedUfcIndex = 1;
+
+        function selectUfcEvent(idx) {
+            selectedUfcIndex = idx;
+            renderUfcTimeline();
+        }
+
+        function getCountryFlagEmoji(rawCountry) {
+            if (!rawCountry) return '🌐';
+            const clean = rawCountry.trim().toLowerCase();
+            const map = {
+                'brazil': '🇧🇷', 'brasil': '🇧🇷',
+                'usa': '🇺🇸', 'united states': '🇺🇸', 'estados unidos': '🇺🇸',
+                'russia': '🇷🇺', 'rússia': '🇷🇺',
+                'england': '🏴󠁧󠁢󠁥󠁮󠁧󠁿', 'united kingdom': '🇬🇧', 'uk': '🇬🇧',
+                'scotland': '🏴󠁧󠁢󠁳󠁣󠁴󠁿', 'ireland': '🇮🇪',
+                'australia': '🇦🇺', 'austrália': '🇦🇺',
+                'new zealand': '🇳🇿', 'nova zelândia': '🇳🇿',
+                'mexico': '🇲🇽', 'méxico': '🇲🇽',
+                'canada': '🇨🇦', 'canadá': '🇨🇦',
+                'france': '🇫🇷', 'frança': '🇫🇷',
+                'spain': '🇪🇸', 'espanha': '🇪🇸',
+                'georgia': '🇬🇪', 'geórgia': '🇬🇪',
+                'nigeria': '🇳🇬', 'nigéria': '🇳🇬',
+                'south africa': '🇿🇦', 'áfrica do sul': '🇿🇦',
+                'china': '🇨🇳', 'japan': '🇯🇵', 'japão': '🇯🇵',
+                'south korea': '🇰🇷', 'coreia do sul': '🇰🇷',
+                'poland': '🇵🇱', 'polônia': '🇵🇱',
+                'czech republic': '🇨🇿', 'czechia': '🇨🇿',
+                'moldova': '🇲🇩', 'kyrgyzstan': '🇰🇬', 'quirguistão': '🇰🇬',
+                'finland': '🇫🇮', 'finlândia': '🇫🇮',
+                'sweden': '🇸🇪', 'suécia': '🇸🇪',
+                'netherlands': '🇳🇱', 'holanda': '🇳🇱',
+                'argentina': '🇦🇷', 'ecuador': '🇪🇨', 'equador': '🇪🇨',
+                'peru': '🇵🇪', 'chile': '🇨🇱', 'colombia': '🇨🇴',
+                'kazakhstan': '🇰🇿', 'uzbekistan': '🇺🇿', 'tajikistan': '🇹🇯',
+                'dagestan': '🇷🇺', 'armenia': '🇦🇲', 'ukraine': '🇺🇦',
+                'germany': '🇩🇪', 'alemanha': '🇩🇪', 'italy': '🇮🇹', 'itália': '🇮🇹'
+            };
+            if (map[clean]) return map[clean];
+            for (const key of Object.keys(map)) {
+                if (clean.includes(key)) return map[key];
+            }
+            return '🌐';
+        }
+
+        function translateWeightClass(raw) {
+            if (!raw) return 'Luta Oficial';
+            const map = {
+                'Heavyweight': 'Peso Pesado',
+                'Light Heavyweight': 'Meio-Pesado',
+                'Middleweight': 'Peso Médio',
+                'Welterweight': 'Meio-Médio',
+                'Lightweight': 'Peso Leve',
+                'Featherweight': 'Peso Pena',
+                'Bantamweight': 'Peso Galo',
+                'Flyweight': 'Peso Mosca',
+                "Women's Featherweight": 'Pena Fem.',
+                "Women's Bantamweight": 'Galo Fem.',
+                "Women's Flyweight": 'Mosca Fem.',
+                "Women's Strawweight": 'Palha Fem.'
+            };
+            return map[raw] || raw;
+        }
+
+        function formatFightOutcome(comp) {
+            const st = comp.status || {};
+            const typeDesc = st.type?.description || st.type?.detail || '';
+            const detailsText = Array.isArray(comp.details)
+                ? comp.details.map(d => d.type?.text || d.text || '').join(' ')
+                : (typeof comp.details === 'string' ? comp.details : '');
+            const combined = `${typeDesc} ${detailsText}`.toLowerCase();
+
+            let method = '';
+            if (combined.includes('ko') || combined.includes('tko') || combined.includes('knockout')) {
+                method = 'KO/TKO';
+            } else if (combined.includes('sub')) {
+                method = 'Finalização';
+            } else if (combined.includes('split')) {
+                method = 'Dec. Dividida';
+            } else if (combined.includes('majority')) {
+                method = 'Dec. Majoritária';
+            } else if (combined.includes('unanimous') || combined.includes('dec')) {
+                method = 'Dec. Unânime';
+            } else if (combined.includes('draw')) {
+                method = 'Empate';
+            } else if (combined.includes('no contest')) {
+                method = 'Sem Resultado';
+            } else {
+                method = 'Encerrada';
+            }
+
+            const round = st.period ? `R${st.period}` : '';
+            const clock = st.displayClock ? `(${st.displayClock})` : '';
+            return [method, round, clock].filter(Boolean).join(' • ');
+        }
+
+        function parseEspnUfcEvent(ev, tag, statusType) {
+            const eventDate = new Date(ev.date);
+            const shortDate = eventDate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+            const fullDate = eventDate.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+            const timeStr = eventDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+            const venue = ev.competitions?.[0]?.venue;
+            const city = venue?.address?.city || '';
+            const country = venue?.address?.country || '';
+            const venueName = venue?.fullName || '';
+            const location = [venueName, city, country].filter(Boolean).join(' • ') || 'Local a confirmar';
+
+            const rawComps = [...(ev.competitions || [])].reverse();
+            const fights = rawComps.map((comp, idx) => {
+                const c1 = comp.competitors?.[0] || {};
+                const c2 = comp.competitors?.[1] || {};
+                const a1 = c1.athlete || {};
+                const a2 = c2.athlete || {};
+
+                const rawCat = comp.type?.text || comp.type?.abbreviation || '';
+                const category = translateWeightClass(rawCat);
+                const isMainEvent = idx === 0;
+                const cardType = idx < 5 ? 'main' : 'prelim';
+
+                const isCompleted = comp.status?.type?.completed === true || comp.status?.type?.state === 'post';
+                const f1Winner = isCompleted && c1.winner === true;
+                const f2Winner = isCompleted && c2.winner === true;
+
+                const rec1 = c1.records?.[0]?.summary || '--';
+                const rec2 = c2.records?.[0]?.summary || '--';
+                const flag1 = getCountryFlagEmoji(a1.flag?.alt || a1.citizenship || '');
+                const flag2 = getCountryFlagEmoji(a2.flag?.alt || a2.citizenship || '');
+
+                const extractAthleteId = (ath, compItem) => {
+                    if (ath?.id) return String(ath.id);
+                    if (compItem?.id) return String(compItem.id);
+                    const uid = ath?.uid || compItem?.uid || '';
+                    const match = uid.match(/a:(\d+)/);
+                    return match ? match[1] : '';
+                };
+
+                const id1 = extractAthleteId(a1, c1);
+                const id2 = extractAthleteId(a2, c2);
+
+                const img1 = a1.headshot?.href || (id1 ? `https://a.espncdn.com/i/headshots/mma/players/full/${id1}.png` : '');
+                const img2 = a2.headshot?.href || (id2 ? `https://a.espncdn.com/i/headshots/mma/players/full/${id2}.png` : '');
+
+                return {
+                    category,
+                    isMainEvent,
+                    cardType,
+                    status: isCompleted ? 'past' : 'upcoming',
+                    resultMethod: isCompleted ? formatFightOutcome(comp) : '',
+                    f1: { name: a1.displayName || 'A definir', record: rec1, flag: flag1, img: img1, winner: f1Winner },
+                    f2: { name: a2.displayName || 'A definir', record: rec2, flag: flag2, img: img2, winner: f2Winner }
+                };
+            });
+
+            return {
+                id: ev.id,
+                tag,
+                status: statusType,
+                title: ev.name || 'Evento UFC',
+                shortDate,
+                fullDate: `${fullDate} • ${timeStr}`,
+                location,
+                fights
+            };
+        }
+
+        async function fetchUfcFromEspn() {
+            try {
+                const baseUrl = 'https://site.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard';
+                const baseRes = await fetch(baseUrl);
+                if (!baseRes.ok) throw new Error('Falha ao consultar calendário UFC');
+                const baseData = await baseRes.json();
+
+                const calendarList = baseData.leagues?.[0]?.calendar || [];
+                const nowMs = Date.now();
+
+                let rawEvents = [];
+
+                if (calendarList.length > 0) {
+                    const sortedCal = calendarList
+                        .map(item => ({
+                            dateStr: (typeof item === 'string' ? item : item.startDate || item.value || '').slice(0, 10).replace(/-/g, ''),
+                            ts: new Date(typeof item === 'string' ? item : item.startDate || item.value).getTime()
+                        }))
+                        .filter(x => x.dateStr && !isNaN(x.ts))
+                        .sort((a, b) => a.ts - b.ts);
+
+                    const pastDates = sortedCal.filter(x => x.ts < nowMs - 8 * 3600 * 1000);
+                    const futureDates = sortedCal.filter(x => x.ts >= nowMs - 8 * 3600 * 1000);
+
+                    const targetDates = [
+                        ...pastDates.slice(-1),
+                        ...futureDates.slice(0, 4)
+                    ];
+
+                    const dayResults = await Promise.all(targetDates.map(async (d) => {
+                        try {
+                            const r = await fetch(`${baseUrl}?dates=${d.dateStr}`);
+                            if (!r.ok) return [];
+                            const j = await r.json();
+                            return j.events || [];
+                        } catch (e) {
+                            return [];
+                        }
+                    }));
+
+                    const evMap = new Map();
+                    dayResults.flat().forEach(ev => evMap.set(ev.id, ev));
+                    rawEvents = Array.from(evMap.values()).sort((a, b) => new Date(a.date) - new Date(b.date));
+                }
+
+                // Se vieram menos de 3 eventos futuros, consulta o ano corrente e o próximo na ESPN
+                const checkFutureCount = rawEvents.filter(ev => new Date(ev.date).getTime() >= nowMs - 8 * 3600 * 1000).length;
+                if (checkFutureCount < 3) {
+                    const yr = new Date().getFullYear();
+                    const yearUrls = [`${baseUrl}?dates=${yr}`, `${baseUrl}?dates=${yr + 1}`];
+                    const yearResults = await Promise.all(yearUrls.map(async (u) => {
+                        try {
+                            const r = await fetch(u);
+                            if (!r.ok) return [];
+                            const j = await r.json();
+                            return j.events || [];
+                        } catch (e) {
+                            return [];
+                        }
+                    }));
+                    const evMap = new Map();
+                    [...rawEvents, ...yearResults.flat()].forEach(ev => evMap.set(ev.id, ev));
+                    rawEvents = Array.from(evMap.values()).sort((a, b) => new Date(a.date) - new Date(b.date));
+                }
+
+                if (rawEvents.length === 0) {
+                    rawEvents = (baseData.events || []).sort((a, b) => new Date(a.date) - new Date(b.date));
+                }
+
+                if (rawEvents.length === 0) throw new Error('Sem eventos UFC disponíveis');
+
+                const pastEvents = rawEvents.filter(ev => {
+                    const st = ev.status?.type?.state;
+                    return st === 'post' || (new Date(ev.date).getTime() < nowMs - 10 * 3600 * 1000 && st !== 'in');
+                });
+                const upcomingEvents = rawEvents.filter(ev => !pastEvents.includes(ev));
+
+                const timeline = [];
+                if (pastEvents.length > 0) {
+                    timeline.push(parseEspnUfcEvent(pastEvents[pastEvents.length - 1], 'Último', 'past'));
+                }
+                if (upcomingEvents.length > 0) {
+                    timeline.push(parseEspnUfcEvent(upcomingEvents[0], 'Próximo', 'next'));
+                }
+                if (upcomingEvents.length > 1) {
+                    timeline.push(parseEspnUfcEvent(upcomingEvents[1], 'Card +1', 'future'));
+                }
+                if (upcomingEvents.length > 2) {
+                    timeline.push(parseEspnUfcEvent(upcomingEvents[2], 'Card +2', 'future'));
+                }
+
+                ufcTimeline = timeline;
+                const nextIdx = ufcTimeline.findIndex(e => e.status === 'next');
+                selectedUfcIndex = nextIdx !== -1 ? nextIdx : 0;
+
+                renderUfcTimeline();
+            } catch (err) {
+                console.error('Erro UFC ESPN:', err);
+                syncErrors.push('UFC indisponível');
+            }
+        }
+
+        function buildCompactFightRow(f) {
+            const isPast = f.status === 'past';
+            const f1Won = isPast && f.f1.winner;
+            const f2Won = isPast && f.f2.winner;
+            const getInitials = (name) => (name || 'UFC').split(' ').map(p => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
+            const fallback1 = `https://placehold.co/80x80/1e293b/94a3b8?text=${encodeURIComponent(getInitials(f.f1.name))}`;
+            const fallback2 = `https://placehold.co/80x80/1e293b/94a3b8?text=${encodeURIComponent(getInitials(f.f2.name))}`;
+
+            return `
+                <div class="rounded-2xl bg-slate-900/85 border ${f.isMainEvent ? 'border-amber-500/35' : 'border-slate-800/90'} p-2.5 sm:p-3 transition hover:border-slate-700">
+                    <div class="flex items-center justify-between gap-2 mb-2 text-[10px]">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            ${f.isMainEvent ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-extrabold uppercase shrink-0">Main</span>' : ''}
+                            <span class="font-bold uppercase tracking-wider text-slate-400 truncate">${f.category}</span>
+                        </div>
+                        ${isPast && f.resultMethod ? `<span class="text-emerald-400 font-bold truncate">${f.resultMethod}</span>` : ''}
+                    </div>
+
+                    <div class="grid grid-cols-11 items-center gap-1.5">
+                        <!-- Lutador 1 -->
+                        <div class="col-span-5 flex items-center gap-2 min-w-0">
+                            <div class="relative shrink-0">
+                                <img src="${f.f1.img || fallback1}" alt="${f.f1.name}"
+                                    onerror="this.onerror=null;this.src='${fallback1}';"
+                                    class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl object-cover object-top bg-slate-800 border-2 ${f1Won ? 'border-emerald-500' : 'border-slate-700'}">
+                                ${f1Won ? '<span class="absolute -bottom-1 -right-1 px-1 rounded bg-emerald-500 text-slate-950 font-black text-[8px]">WIN</span>' : ''}
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-xs sm:text-sm font-bold ${f1Won ? 'text-white' : (isPast ? 'text-slate-400' : 'text-slate-100')} leading-tight line-clamp-2">
+                                    ${f.f1.name}
+                                </p>
+                                <p class="text-[10px] text-slate-400 mt-0.5 whitespace-nowrap">
+                                    ${f.f1.flag} <span class="font-semibold text-slate-300">${f.f1.record}</span>
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- VS -->
+                        <div class="col-span-1 flex justify-center">
+                            <span class="text-[10px] font-black text-red-400">VS</span>
+                        </div>
+
+                        <!-- Lutador 2 -->
+                        <div class="col-span-5 flex items-center justify-end gap-2 min-w-0 text-right">
+                            <div class="min-w-0">
+                                <p class="text-xs sm:text-sm font-bold ${f2Won ? 'text-white' : (isPast ? 'text-slate-400' : 'text-slate-100')} leading-tight line-clamp-2">
+                                    ${f.f2.name}
+                                </p>
+                                <p class="text-[10px] text-slate-400 mt-0.5 whitespace-nowrap">
+                                    <span class="font-semibold text-slate-300">${f.f2.record}</span> ${f.f2.flag}
+                                </p>
+                            </div>
+                            <div class="relative shrink-0">
+                                <img src="${f.f2.img || fallback2}" alt="${f.f2.name}"
+                                    onerror="this.onerror=null;this.src='${fallback2}';"
+                                    class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl object-cover object-top bg-slate-800 border-2 ${f2Won ? 'border-emerald-500' : 'border-slate-700'}">
+                                ${f2Won ? '<span class="absolute -bottom-1 -left-1 px-1 rounded bg-emerald-500 text-slate-950 font-black text-[8px]">WIN</span>' : ''}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderUfcTimeline() {
+            const selectorContainer = document.getElementById('ufc-event-selector');
+            if (!ufcTimeline || ufcTimeline.length === 0) return;
+
+            selectorContainer.innerHTML = ufcTimeline.map((ev, idx) => {
+                const isSelected = idx === selectedUfcIndex;
+                return `
+                    <button onclick="selectUfcEvent(${idx})"
+                        class="py-2 px-1 rounded-xl border text-center transition-all flex flex-col items-center justify-center min-w-0 ${
+                            isSelected
+                            ? 'bg-red-950/80 border-red-500 text-white shadow-md shadow-red-950/50'
+                            : 'bg-slate-900/70 border-slate-800/80 text-slate-400 hover:text-white'
+                        }">
+                        <span class="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider truncate max-w-full ${isSelected ? 'text-red-300' : 'text-slate-400'}">
+                            ${ev.tag}
+                        </span>
+                        <span class="text-[11px] sm:text-xs font-bold mt-0.5 ${isSelected ? 'text-white' : 'text-slate-300'}">
+                            ${ev.shortDate}
+                        </span>
+                    </button>
+                `;
+            }).join('');
+
+            const activeEvent = ufcTimeline[selectedUfcIndex] || ufcTimeline[0];
+            const headerEl = document.getElementById('ufc-active-header');
+            const badgeEl = document.getElementById('ufc-event-badge');
+
+            if (activeEvent.status === 'past') {
+                headerEl.className = 'bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 p-3.5 sm:p-5 border-b border-slate-800/80';
+                badgeEl.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+                badgeEl.textContent = '✓ Encerrado';
+            } else if (activeEvent.status === 'next') {
+                headerEl.className = 'ufc-gradient p-3.5 sm:p-5 border-b border-slate-800/80';
+                badgeEl.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-red-500/20 text-red-200 border border-red-400/30';
+                badgeEl.textContent = '🔥 Próximo';
+            } else {
+                headerEl.className = 'bg-gradient-to-br from-slate-900 via-red-950/30 to-slate-950 p-3.5 sm:p-5 border-b border-slate-800/80';
+                badgeEl.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-sky-500/20 text-sky-300 border border-sky-400/30';
+                badgeEl.textContent = '📅 Confirmado';
+            }
+
+            document.getElementById('ufc-event-title').textContent = activeEvent.title;
+            document.getElementById('ufc-event-date').textContent = activeEvent.fullDate;
+            document.getElementById('ufc-event-location').textContent = `${activeEvent.location} • ${activeEvent.fights.length} lutas`;
+
+            const container = document.getElementById('ufc-fights-container');
+            const mainFights = activeEvent.fights.filter(f => f.cardType === 'main');
+            const prelimFights = activeEvent.fights.filter(f => f.cardType !== 'main');
+
+            let html = '';
+            if (mainFights.length > 0) {
+                html += `
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-red-400 flex items-center gap-1.5">
+                                <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                                Card Principal (${mainFights.length})
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                            ${mainFights.map(f => buildCompactFightRow(f)).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (prelimFights.length > 0) {
+                html += `
+                    <div class="pt-3 border-t border-slate-800/80 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                                <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+                                Card Preliminar (${prelimFights.length})
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                            ${prelimFights.map(f => buildCompactFightRow(f)).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html || '<p class="text-xs text-slate-400 text-center py-6">Nenhuma luta divulgada para este card ainda.</p>';
+            safeCreateIcons();
+        }
+
+        // ==========================================
+        // 3. MÓDULO CRUZEIRO ESPORTE CLUBE (DADOS REAIS)
+        // ==========================================
+        const CRUZEIRO_ESPN_ID = '2022';
+        const CRUZEIRO_LOGO_FALLBACK = 'https://a.espncdn.com/i/teamlogos/soccer/500/2022.png';
+
+        let cruzeiroState = {
+            activeCompTab: 'brasileirao',
+            availableComps: [{ key: 'brasileirao', label: 'Brasileirão' }],
+            lastMatch: {
+                competition: 'Brasileirão Série A',
+                date: '--',
+                venue: '--',
+                homeTeam: { name: 'Cruzeiro', short: 'CRU', score: '-', logo: CRUZEIRO_LOGO_FALLBACK, isCruzeiro: true },
+                awayTeam: { name: 'Adversário', short: 'ADV', score: '-', logo: '', isCruzeiro: false }
+            },
+            nextMatch: {
+                competition: 'Brasileirão Série A',
+                date: 'Consultando calendário...',
+                venue: '--',
+                isHome: true,
+                legInfo: '--',
+                homeTeam: { name: 'Cruzeiro', short: 'CRU', logo: CRUZEIRO_LOGO_FALLBACK, isCruzeiro: true },
+                awayTeam: { name: 'Adversário', short: 'ADV', logo: '', isCruzeiro: false }
+            },
+            standings: [],
+            libertadores: { groupName: null, standings: [], matches: [] },
+            sudamericana: { groupName: null, standings: [], matches: [] },
+            copaDoBrasil: { matches: [] }
+        };
+
+        function switchCruzeiroComp(comp) {
+            cruzeiroState.activeCompTab = comp;
+            const panels = {
+                brasileirao: document.getElementById('cru-panel-brasileirao'),
+                libertadores: document.getElementById('cru-panel-libertadores'),
+                sudamericana: document.getElementById('cru-panel-sudamericana'),
+                copadobrasil: document.getElementById('cru-panel-copadobrasil')
+            };
+
+            Object.keys(panels).forEach(k => {
+                if (!panels[k]) return;
+                const tabBtn = document.getElementById(`comp-tab-${k}`);
+                if (k === comp) {
+                    panels[k].classList.remove('hidden');
+                    if (tabBtn) tabBtn.className = 'px-2 py-1.5 rounded-lg text-[11px] font-bold bg-[#003399] text-white transition truncate';
+                } else {
+                    panels[k].classList.add('hidden');
+                    if (tabBtn) tabBtn.className = 'px-2 py-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition truncate';
+                }
+            });
+            safeCreateIcons();
+        }
+
+        function extractMatchStageAndLeg(ev, comp) {
+            const seasonType = ev.seasonType?.name || '';
+            const note = comp.notes?.[0]?.headline || '';
+            const typeText = comp.type?.text || comp.type?.abbreviation || '';
+            const combined = `${seasonType} ${note} ${typeText}`.toLowerCase();
+
+            let stage = '';
+            if (combined.includes('group') || combined.includes('fase de grupos')) {
+                stage = 'Fase de Grupos';
+            } else if (combined.includes('semi')) {
+                stage = 'Semifinal';
+            } else if (combined.includes('quarter') || combined.includes('quartas')) {
+                stage = 'Quartas de Final';
+            } else if (combined.includes('round of 16') || combined.includes('oitavas') || combined.includes('last 16')) {
+                stage = 'Oitavas de Final';
+            } else if (combined.includes('round of 32') || combined.includes('last 32')) {
+                stage = '16 avos de Final';
+            } else if (combined.includes('final') && !combined.includes('semi') && !combined.includes('quarter')) {
+                stage = 'Final';
+            } else if (combined.includes('fourth round') || combined.includes('4th round') || combined.includes('4ª fase')) {
+                stage = '4ª Fase';
+            } else if (combined.includes('third round') || combined.includes('3rd round') || combined.includes('3ª fase')) {
+                stage = '3ª Fase';
+            } else if (combined.includes('second round') || combined.includes('2nd round') || combined.includes('2ª fase')) {
+                stage = '2ª Fase';
+            } else if (combined.includes('first round') || combined.includes('1st round') || combined.includes('1ª fase')) {
+                stage = '1ª Fase';
+            } else if (combined.includes('playoff') || combined.includes('preliminar') || combined.includes('qualif')) {
+                stage = 'Fase Preliminar';
+            }
+
+            const rawLeg = typeof comp.leg === 'object' ? comp.leg?.value : comp.leg;
+            let leg = null;
+            if (rawLeg === 1 || combined.includes('1st leg') || combined.includes('jogo de ida')) {
+                leg = 'Ida';
+            } else if (rawLeg === 2 || combined.includes('2nd leg') || combined.includes('jogo de volta')) {
+                leg = 'Volta';
+            }
+
+            let legInfo = 'Jogo Único';
+            if (stage && leg) legInfo = `${stage} • ${leg}`;
+            else if (stage) legInfo = stage;
+            else if (leg) legInfo = `Jogo de ${leg}`;
+
+            return { stage, leg, legInfo };
+        }
+
+        function parseSoccerMatchEvent(ev, leagueLabelFallback) {
+            const comp = ev.competitions?.[0] || {};
+            const home = comp.competitors?.find(c => c.homeAway === 'home') || comp.competitors?.[0] || {};
+            const away = comp.competitors?.find(c => c.homeAway === 'away') || comp.competitors?.[1] || {};
+            const evDate = new Date(ev.date);
+            const dateFormatted = evDate.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+            const shortDate = evDate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
+            const timeFormatted = evDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            const isCompleted = comp.status?.type?.completed === true || comp.status?.type?.state === 'post';
+
+            const homeScore = typeof home.score === 'object' ? (home.score?.displayValue ?? home.score?.value ?? '0') : (home.score ?? '0');
+            const awayScore = typeof away.score === 'object' ? (away.score?.displayValue ?? away.score?.value ?? '0') : (away.score ?? '0');
+
+            const isHomeCruzeiro = String(home.team?.id) === CRUZEIRO_ESPN_ID;
+            const oppObj = isHomeCruzeiro ? away : home;
+            const stageData = extractMatchStageAndLeg(ev, comp);
+
+            return {
+                id: ev.id,
+                rawDate: evDate,
+                isCompleted,
+                competition: ev.league?.name || leagueLabelFallback || 'Competição Oficial',
+                date: `${dateFormatted} às ${timeFormatted}`,
+                shortDate,
+                venue: comp.venue?.fullName || 'Estádio a confirmar',
+                isHome: isHomeCruzeiro,
+                stage: stageData.stage,
+                leg: stageData.leg,
+                legInfo: stageData.legInfo,
+                opponentId: String(oppObj.team?.id || oppObj.team?.displayName || 'opp'),
+                opponentName: oppObj.team?.shortDisplayName || oppObj.team?.displayName || 'Adversário',
+                opponentShort: oppObj.team?.abbreviation || 'ADV',
+                homeTeam: {
+                    name: home.team?.shortDisplayName || home.team?.displayName || 'Mandante',
+                    short: home.team?.abbreviation || 'MAN',
+                    score: homeScore,
+                    logo: home.team?.logos?.[0]?.href || home.team?.logo || '',
+                    isCruzeiro: isHomeCruzeiro
+                },
+                awayTeam: {
+                    name: away.team?.shortDisplayName || away.team?.displayName || 'Visitante',
+                    short: away.team?.abbreviation || 'VIS',
+                    score: awayScore,
+                    logo: away.team?.logos?.[0]?.href || away.team?.logo || '',
+                    isCruzeiro: String(away.team?.id) === CRUZEIRO_ESPN_ID
+                }
+            };
+        }
+
+        function groupMatchesIntoCards(matches) {
+            const chrono = [...matches].sort((a, b) => a.rawDate - b.rawDate);
+            const groups = [];
+
+            for (const m of chrono) {
+                const isGroupStage = m.stage === 'Fase de Grupos';
+                const existing = isGroupStage
+                    ? groups.find(g => g.type === 'group_stage')
+                    : groups.find(g =>
+                        g.type === 'tie' &&
+                        g.opponentId === m.opponentId &&
+                        g.matches.length < 2 &&
+                        (
+                            (g.stage && m.stage && g.stage === m.stage) ||
+                            (Math.abs(m.rawDate - g.matches[0].rawDate) <= 45 * 24 * 60 * 60 * 1000)
+                        )
+                    );
+
+                if (existing) {
+                    existing.matches.push(m);
+                    if (!existing.stage && m.stage) existing.stage = m.stage;
+                    existing.latestDate = Math.max(existing.latestDate, m.rawDate.getTime());
+                } else {
+                    groups.push({
+                        type: isGroupStage ? 'group_stage' : 'tie',
+                        stage: isGroupStage ? 'Fase de Grupos' : (m.stage || (m.leg ? 'Mata-Mata' : 'Confronto')),
+                        opponentId: m.opponentId,
+                        opponentName: m.opponentName,
+                        opponentShort: m.opponentShort,
+                        latestDate: m.rawDate.getTime(),
+                        matches: [m]
+                    });
+                }
+            }
+
+            return groups.sort((a, b) => b.latestDate - a.latestDate);
+        }
+
+        function renderGroupedMatchCards(matches) {
+            const grouped = groupMatchesIntoCards(matches);
+
+            return grouped.map(g => {
+                const isGroupStage = g.type === 'group_stage';
+                const chronoAsc = [...g.matches].sort((a, b) => a.rawDate - b.rawDate);
+                const orderedLegs = [...chronoAsc].reverse(); // Mais recente no topo, mais antigo embaixo
+                const isTwoLegs = !isGroupStage && orderedLegs.length === 2;
+
+                let aggBadgeHtml = '';
+                if (isTwoLegs && orderedLegs.every(l => l.isCompleted)) {
+                    let cruGoals = 0;
+                    let oppGoals = 0;
+                    orderedLegs.forEach(l => {
+                        const h = parseInt(l.homeTeam.score, 10) || 0;
+                        const a = parseInt(l.awayTeam.score, 10) || 0;
+                        if (l.homeTeam.isCruzeiro) { cruGoals += h; oppGoals += a; }
+                        else { cruGoals += a; oppGoals += h; }
+                    });
+                    const aggClass = cruGoals > oppGoals
+                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                        : (cruGoals < oppGoals ? 'bg-red-500/15 text-red-300 border-red-500/30' : 'bg-slate-800 text-slate-300 border-slate-700');
+                    aggBadgeHtml = `
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${aggClass} whitespace-nowrap shrink-0">
+                            CRU ${cruGoals} × ${oppGoals} ${g.opponentShort}
+                        </span>
+                    `;
+                } else if (isGroupStage) {
+                    aggBadgeHtml = `
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-amber-500/15 text-amber-300 border-amber-500/30 whitespace-nowrap shrink-0">
+                            ${orderedLegs.length} Jogos
+                        </span>
+                    `;
+                }
+
+                return `
+                    <div class="${isGroupStage ? 'sm:col-span-2' : ''} rounded-2xl bg-slate-950/75 border border-slate-800/90 overflow-hidden">
+                        <div class="px-3 py-2 bg-slate-900/80 border-b border-slate-800/80 flex items-center justify-between gap-2">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-400 truncate min-w-0">
+                                ${g.stage}${isTwoLegs ? ' • Ida e Volta' : ''}
+                            </span>
+                            ${aggBadgeHtml}
+                        </div>
+
+                        <div class="divide-y divide-slate-800/60">
+                            ${orderedLegs.map((m) => {
+                                let badgeLabel = '';
+                                let badgeStyle = '';
+
+                                if (isGroupStage) {
+                                    badgeLabel = m.isHome ? '🏟️ Casa' : '✈️ Fora';
+                                    badgeStyle = m.isHome
+                                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                                        : 'bg-amber-500/15 text-amber-300 border border-amber-500/30';
+                                } else {
+                                    const legIndex = chronoAsc.findIndex(item => item.id === m.id);
+                                    badgeLabel = m.leg || (isTwoLegs ? (legIndex === 0 ? 'Ida' : 'Volta') : 'Jogo');
+                                    badgeStyle = badgeLabel === 'Volta'
+                                        ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                                        : 'bg-blue-500/15 text-sky-300 border border-blue-500/30';
+                                }
+
+                                const homeLogoUrl = m.homeTeam.logo || `https://placehold.co/48x48/1e293b/ffffff?text=${m.homeTeam.short}`;
+                                const awayLogoUrl = m.awayTeam.logo || `https://placehold.co/48x48/1e293b/ffffff?text=${m.awayTeam.short}`;
+
+                                return `
+                                    <div class="px-3 py-2.5">
+                                        <div class="flex items-center gap-1.5 mb-1.5">
+                                            <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase ${badgeStyle} shrink-0 whitespace-nowrap">
+                                                ${badgeLabel}
+                                            </span>
+                                            <span class="text-[10px] text-slate-400 truncate">${m.shortDate} • ${m.venue}</span>
+                                        </div>
+                                        <div class="flex items-center justify-between gap-1.5 text-xs sm:text-sm font-bold">
+                                            <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                                                <img src="${homeLogoUrl}" alt="${m.homeTeam.name}" onerror="this.style.display='none'" class="w-4 h-4 sm:w-5 sm:h-5 object-contain shrink-0">
+                                                <span class="truncate ${m.homeTeam.isCruzeiro ? 'text-sky-300' : 'text-slate-100'}">${m.homeTeam.name}</span>
+                                            </div>
+                                            <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-sky-300 font-extrabold text-xs shrink-0">
+                                                ${m.isCompleted ? `${m.homeTeam.score} × ${m.awayTeam.score}` : 'vs'}
+                                            </span>
+                                            <div class="flex items-center justify-end gap-1.5 min-w-0 flex-1 text-right">
+                                                <span class="truncate ${m.awayTeam.isCruzeiro ? 'text-sky-300' : 'text-slate-100'}">${m.awayTeam.name}</span>
+                                                <img src="${awayLogoUrl}" alt="${m.awayTeam.name}" onerror="this.style.display='none'" class="w-4 h-4 sm:w-5 sm:h-5 object-contain shrink-0">
+                                            </div>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function fetchCruzeiroFromEspn() {
+            const leagues = [
+                { slug: 'bra.1', name: 'Brasileirão Série A' },
+                { slug: 'conmebol.libertadores', name: 'CONMEBOL Libertadores' },
+                { slug: 'bra.copa_do_brazil', name: 'Copa do Brasil' },
+                { slug: 'conmebol.sudamericana', name: 'CONMEBOL Sul-Americana' },
+                { slug: 'bra.campeonato_mineiro', name: 'Campeonato Mineiro' }
+            ];
+
+            let allCruzeiroMatches = [];
+
+            await Promise.all(leagues.map(async (lg) => {
+                try {
+                    const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.slug}/teams/${CRUZEIRO_ESPN_ID}/schedule`;
+                    const res = await fetch(url);
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    const events = data.events || [];
+                    const parsed = events.map(ev => parseSoccerMatchEvent(ev, lg.name));
+                    allCruzeiroMatches.push(...parsed);
+
+                    if (lg.slug === 'conmebol.libertadores') {
+                        cruzeiroState.libertadores.matches = parsed;
+                    }
+                    if (lg.slug === 'conmebol.sudamericana') {
+                        cruzeiroState.sudamericana.matches = parsed;
+                    }
+                    if (lg.slug === 'bra.copa_do_brazil') {
+                        cruzeiroState.copaDoBrasil.matches = parsed;
+                    }
+                } catch (e) {}
+            }));
+
+            const uniqueMatchesMap = new Map();
+            allCruzeiroMatches.forEach(m => uniqueMatchesMap.set(m.id, m));
+            const uniqueMatches = Array.from(uniqueMatchesMap.values()).sort((a, b) => a.rawDate - b.rawDate);
+
+            const completedMatches = uniqueMatches.filter(m => m.isCompleted);
+            const upcomingMatches = uniqueMatches.filter(m => !m.isCompleted);
+
+            if (completedMatches.length > 0) {
+                cruzeiroState.lastMatch = completedMatches[completedMatches.length - 1];
+            }
+
+            if (upcomingMatches.length > 0) {
+                cruzeiroState.nextMatch = upcomingMatches[0];
+            } else {
+                cruzeiroState.nextMatch = {
+                    competition: 'Calendário Oficial',
+                    date: 'Sem jogo agendado no momento',
+                    venue: 'Aguardando definição da CBF / CONMEBOL',
+                    isHome: true,
+                    legInfo: 'Entre temporadas / Pausa',
+                    homeTeam: { name: 'Cruzeiro', short: 'CRU', logo: CRUZEIRO_LOGO_FALLBACK, isCruzeiro: true },
+                    awayTeam: { name: 'A definir', short: 'TBD', logo: '', isCruzeiro: false }
+                };
+            }
+
+            // Tabela Completa do Brasileirão Série A (Todos os 20 Clubes)
+            try {
+                const standingsUrls = [
+                    'https://site.api.espn.com/apis/v2/sports/soccer/bra.1/standings',
+                    'https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/standings'
+                ];
+                let parsedStandings = [];
+                for (const sUrl of standingsUrls) {
+                    const sRes = await fetch(sUrl);
+                    if (!sRes.ok) continue;
+                    const sData = await sRes.json();
+                    const entries = sData.children?.[0]?.standings?.entries || sData.standings?.entries || [];
+                    if (entries.length > 0) {
+                        parsedStandings = entries.map((entry, idx) => {
+                            const getStat = (n) => entry.stats?.find(s => s.name === n)?.displayValue || '0';
+                            return {
+                                pos: parseInt(getStat('rank'), 10) || (idx + 1),
+                                name: entry.team?.shortDisplayName || entry.team?.displayName || 'Clube',
+                                logo: entry.team?.logos?.[0]?.href || '',
+                                pts: getStat('points'),
+                                gp: getStat('gamesPlayed'),
+                                w: getStat('wins'),
+                                d: getStat('ties'),
+                                l: getStat('losses'),
+                                gd: getStat('pointDifferential'),
+                                isCruzeiro: String(entry.team?.id) === CRUZEIRO_ESPN_ID
+                            };
+                        }).sort((a, b) => a.pos - b.pos);
+                        break;
+                    }
+                }
+                cruzeiroState.standings = parsedStandings;
+            } catch (e) {
+                syncErrors.push('Tabela Brasileirão indisponível');
+            }
+
+            // Grupos Reais na Libertadores e Sul-Americana
+            async function fetchContinentalGroup(slug, targetObj) {
+                targetObj.groupName = null;
+                targetObj.standings = [];
+                try {
+                    const res = await fetch(`https://site.api.espn.com/apis/v2/sports/soccer/${slug}/standings`);
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    const groups = data.children || [];
+                    for (const grp of groups) {
+                        const entries = grp.standings?.entries || [];
+                        const hasCruzeiro = entries.some(e => String(e.team?.id) === CRUZEIRO_ESPN_ID);
+                        if (hasCruzeiro) {
+                            targetObj.groupName = grp.name || 'Grupo do Cruzeiro';
+                            targetObj.standings = entries.map((entry, idx) => {
+                                const getStat = (n) => entry.stats?.find(s => s.name === n)?.displayValue || '0';
+                                return {
+                                    pos: parseInt(getStat('rank'), 10) || (idx + 1),
+                                    name: entry.team?.shortDisplayName || entry.team?.displayName || 'Clube',
+                                    logo: entry.team?.logos?.[0]?.href || '',
+                                    pts: getStat('points'),
+                                    gp: getStat('gamesPlayed'),
+                                    w: getStat('wins'),
+                                    gd: getStat('pointDifferential'),
+                                    isCruzeiro: String(entry.team?.id) === CRUZEIRO_ESPN_ID
+                                };
+                            }).sort((a, b) => a.pos - b.pos);
+                            break;
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            await Promise.all([
+                fetchContinentalGroup('conmebol.libertadores', cruzeiroState.libertadores),
+                fetchContinentalGroup('conmebol.sudamericana', cruzeiroState.sudamericana)
+            ]);
+
+            const comps = [{ key: 'brasileirao', label: 'Brasileirão' }];
+            const hasLib = cruzeiroState.libertadores.standings.length > 0 || cruzeiroState.libertadores.matches.length > 0;
+            const hasSula = cruzeiroState.sudamericana.standings.length > 0 || cruzeiroState.sudamericana.matches.length > 0;
+
+            if (hasLib) comps.push({ key: 'libertadores', label: 'Libertadores' });
+            if (hasSula) comps.push({ key: 'sudamericana', label: 'Sul-Americana' });
+            if (!hasLib && !hasSula) comps.push({ key: 'libertadores', label: 'Libertadores' });
+            comps.push({ key: 'copadobrasil', label: 'Copa do Brasil' });
+
+            cruzeiroState.availableComps = comps;
+            if (!comps.some(c => c.key === cruzeiroState.activeCompTab)) {
+                cruzeiroState.activeCompTab = 'brasileirao';
+            }
+
+            renderCruzeiroDashboard();
+        }
+
+        function renderContinentalPanel(panelEl, compTitle, dataObj, accentClass, qualifyText) {
+            const hasStandings = dataObj.standings && dataObj.standings.length > 0;
+            const hasMatches = dataObj.matches && dataObj.matches.length > 0;
+
+            if (!hasStandings && !hasMatches) {
+                panelEl.innerHTML = `
+                    <div class="py-6 px-3 text-center space-y-2 rounded-2xl bg-slate-950/60 border border-slate-800/80">
+                        <div class="w-10 h-10 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mx-auto">
+                            <i data-lucide="hourglass" class="w-5 h-5 text-amber-400"></i>
+                        </div>
+                        <p class="text-xs sm:text-sm font-bold text-white">${compTitle} • Aguardando Sorteio</p>
+                        <p class="text-[11px] text-slate-400 max-w-md mx-auto">O grupo e a tabela do Cruzeiro nesta temporada ainda não foram sorteados pela CONMEBOL. Assim que forem definidos, aparecerão aqui automaticamente.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '';
+
+            if (hasStandings) {
+                html += `
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
+                        <span class="text-xs font-bold ${accentClass} flex items-center gap-1.5">
+                            <i data-lucide="trophy" class="w-4 h-4"></i>
+                            ${compTitle} • ${dataObj.groupName}
+                        </span>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-semibold">
+                            ${qualifyText}
+                        </span>
+                    </div>
+                    <table class="w-full text-left border-collapse text-xs sm:text-sm tabular-nums">
+                        <thead>
+                            <tr class="border-b border-slate-800 text-[10px] uppercase text-slate-400">
+                                <th class="py-2 pl-1">#</th>
+                                <th class="py-2 px-1.5">Clube</th>
+                                <th class="py-2 px-1.5 text-center text-white">P</th>
+                                <th class="py-2 px-1.5 text-center">J</th>
+                                <th class="py-2 px-1.5 text-center">V</th>
+                                <th class="py-2 px-1.5 text-right">SG</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-800/60">
+                            ${dataObj.standings.map(t => `
+                                <tr class="${t.isCruzeiro ? 'bg-[#003399]/35 text-white font-bold' : 'text-slate-300'}">
+                                    <td class="py-2 pl-1 font-bold ${t.pos <= 2 ? 'text-emerald-400' : 'text-slate-500'}">${t.pos}º</td>
+                                    <td class="py-2 px-1.5">
+                                        <div class="flex items-center gap-1.5 min-w-0">
+                                            <img src="${t.logo}" alt="${t.name}" onerror="this.style.display='none'" class="w-4 h-4 object-contain shrink-0">
+                                            <span class="truncate ${t.isCruzeiro ? 'text-sky-300 font-extrabold' : ''}">${t.name}</span>
+                                        </div>
+                                    </td>
+                                    <td class="py-2 px-1.5 text-center font-extrabold text-white">${t.pts}</td>
+                                    <td class="py-2 px-1.5 text-center text-slate-400">${t.gp}</td>
+                                    <td class="py-2 px-1.5 text-center text-slate-400">${t.w}</td>
+                                    <td class="py-2 px-1.5 text-right text-slate-300">${t.gd}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+            }
+
+            if (hasMatches) {
+                html += `
+                    <div class="${hasStandings ? 'pt-3 border-t border-slate-800/80' : ''} space-y-2.5">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Campanha / Confrontos</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            ${renderGroupedMatchCards(dataObj.matches)}
+                        </div>
+                    </div>
+                `;
+            }
+
+            panelEl.innerHTML = html;
+        }
+
+        function renderCruzeiroDashboard() {
+            const tabsContainer = document.getElementById('cru-comp-tabs');
+            const comps = cruzeiroState.availableComps;
+            const gridColsClass = comps.length === 4 ? 'grid-cols-4' : (comps.length === 2 ? 'grid-cols-2' : 'grid-cols-3');
+            tabsContainer.className = `grid ${gridColsClass} p-1 rounded-xl bg-slate-950/90 border border-slate-800 gap-1`;
+            tabsContainer.innerHTML = comps.map(c => `
+                <button id="comp-tab-${c.key}" onclick="switchCruzeiroComp('${c.key}')"
+                    class="px-2 py-1.5 rounded-lg text-[11px] font-bold transition truncate ${c.key === cruzeiroState.activeCompTab ? 'bg-[#003399] text-white' : 'text-slate-400 hover:text-white'}">
+                    ${c.label}
+                </button>
+            `).join('');
+
+            // 1. Último Jogo
+            const last = cruzeiroState.lastMatch;
+            document.getElementById('cru-last-comp').textContent = last.competition;
+            document.getElementById('cru-last-home-logo').src = last.homeTeam.logo || `https://placehold.co/64x64/1e293b/ffffff?text=${last.homeTeam.short}`;
+            document.getElementById('cru-last-home-name').textContent = last.homeTeam.name;
+            document.getElementById('cru-last-home-name').className = `text-xs sm:text-sm font-bold truncate ${last.homeTeam.isCruzeiro ? 'text-sky-300' : 'text-white'}`;
+            document.getElementById('cru-last-home-score').textContent = last.homeTeam.score;
+            document.getElementById('cru-last-away-score').textContent = last.awayTeam.score;
+            document.getElementById('cru-last-away-name').textContent = last.awayTeam.name;
+            document.getElementById('cru-last-away-name').className = `text-xs sm:text-sm font-bold truncate ${last.awayTeam.isCruzeiro ? 'text-sky-300' : 'text-white'}`;
+            document.getElementById('cru-last-away-logo').src = last.awayTeam.logo || `https://placehold.co/64x64/1e293b/ffffff?text=${last.awayTeam.short}`;
+            document.getElementById('cru-last-date').textContent = last.date;
+            document.getElementById('cru-last-venue').textContent = last.venue;
+
+            // 2. Próximo Jogo
+            const next = cruzeiroState.nextMatch;
+            const haBadge = document.getElementById('cru-next-homeaway');
+            if (next.isHome) {
+                haBadge.textContent = '🏟️ Mandante';
+                haBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-400/20 text-emerald-200 border border-emerald-300/30 whitespace-nowrap';
+            } else {
+                haBadge.textContent = '✈️ Visitante';
+                haBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-400/20 text-amber-200 border border-amber-300/30 whitespace-nowrap';
+            }
+
+            document.getElementById('cru-next-comp').textContent = next.competition;
+            document.getElementById('cru-next-home-logo').src = next.homeTeam.logo || `https://placehold.co/64x64/003399/ffffff?text=${next.homeTeam.short}`;
+            document.getElementById('cru-next-home-name').textContent = next.homeTeam.name;
+            document.getElementById('cru-next-away-name').textContent = next.awayTeam.name;
+            document.getElementById('cru-next-away-logo').src = next.awayTeam.logo || `https://placehold.co/64x64/003399/ffffff?text=${next.awayTeam.short}`;
+            document.getElementById('cru-next-date').textContent = next.date;
+            document.getElementById('cru-next-venue').textContent = next.venue;
+            document.getElementById('cru-next-leg').textContent = next.legInfo;
+
+            // 3. Tabela Completa Brasileirão (20 times)
+            const tbody = document.getElementById('cru-brasileirao-tbody');
+            if (!cruzeiroState.standings || cruzeiroState.standings.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-xs text-slate-400">Não foi possível carregar a tabela completa da Série A no momento.</td></tr>`;
+            } else {
+                tbody.innerHTML = cruzeiroState.standings.map(row => {
+                    let zoneColor = 'bg-slate-700';
+                    if (row.pos <= 4) zoneColor = 'bg-blue-500';
+                    else if (row.pos <= 6) zoneColor = 'bg-sky-400';
+                    else if (row.pos <= 12) zoneColor = 'bg-emerald-500';
+                    else if (row.pos >= 17) zoneColor = 'bg-red-500';
+
+                    return `
+                        <tr class="${row.isCruzeiro ? 'bg-[#003399]/35 text-white font-bold' : 'text-slate-300 hover:bg-slate-900/50'} transition">
+                            <td class="py-2 pl-1 pr-0.5 font-bold whitespace-nowrap">
+                                <span class="inline-block w-1 h-3 rounded-full ${zoneColor} mr-1 align-middle"></span>${row.pos}º
+                            </td>
+                            <td class="py-2 px-1 max-w-[105px] sm:max-w-none">
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <img src="${row.logo}" alt="${row.name}" onerror="this.style.display='none'" class="w-4 h-4 object-contain shrink-0">
+                                    <span class="truncate ${row.isCruzeiro ? 'text-sky-300 font-extrabold' : ''}">${row.name}</span>
+                                </div>
+                            </td>
+                            <td class="py-2 px-1 text-center font-extrabold text-white">${row.pts}</td>
+                            <td class="py-2 px-1 text-center text-slate-400">${row.gp}</td>
+                            <td class="py-2 px-1 text-center text-slate-400">${row.w}</td>
+                            <td class="py-2 px-1 text-center text-slate-400">${row.d}</td>
+                            <td class="py-2 px-1 text-center text-slate-400">${row.l}</td>
+                            <td class="py-2 pl-1 pr-1 text-right text-slate-300 whitespace-nowrap">${row.gd}</td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            // 4. Painel Libertadores
+            renderContinentalPanel(
+                document.getElementById('cru-panel-libertadores'),
+                'CONMEBOL Libertadores',
+                cruzeiroState.libertadores,
+                'text-amber-400',
+                'Top 2 avançam às Oitavas'
+            );
+
+            // 5. Painel Sul-Americana
+            renderContinentalPanel(
+                document.getElementById('cru-panel-sudamericana'),
+                'CONMEBOL Sul-Americana',
+                cruzeiroState.sudamericana,
+                'text-sky-400',
+                '1º vai às Oitavas • 2º Playoffs'
+            );
+
+            // 6. Painel Copa do Brasil
+            const cdbPanel = document.getElementById('cru-panel-copadobrasil');
+            const cdb = cruzeiroState.copaDoBrasil;
+            if (cdb.matches && cdb.matches.length > 0) {
+                cdbPanel.innerHTML = `
+                    <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+                        <span class="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+                            <i data-lucide="git-merge" class="w-4 h-4"></i>
+                            Campanha na Copa do Brasil
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        ${renderGroupedMatchCards(cdb.matches)}
+                    </div>
+                `;
+            } else {
+                cdbPanel.innerHTML = `
+                    <div class="py-6 px-3 text-center space-y-2 rounded-2xl bg-slate-950/60 border border-slate-800/80">
+                        <div class="w-10 h-10 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mx-auto">
+                            <i data-lucide="hourglass" class="w-5 h-5 text-emerald-400"></i>
+                        </div>
+                        <p class="text-xs sm:text-sm font-bold text-white">Copa do Brasil • Aguardando Sorteio</p>
+                        <p class="text-[11px] text-slate-400 max-w-md mx-auto">Ainda não há confrontos definidos para o Cruzeiro nesta edição. Assim que a CBF realizar o sorteio, os jogos de ida e volta aparecerão aqui automaticamente.</p>
+                    </div>
+                `;
+            }
+
+            switchCruzeiroComp(cruzeiroState.activeCompTab);
+            safeCreateIcons();
+        }
+
+        // ==========================================
+        // 4. INICIALIZAÇÃO DO DASHBOARD
+        // ==========================================
+        async function initDashboard() {
+            updateHeaderDate();
+            switchTab('weather');
+            safeCreateIcons();
+            setSyncStatus('loading');
+
+            detectUserLocation(false);
+            await Promise.all([
+                fetchUfcFromEspn(),
+                fetchCruzeiroFromEspn()
+            ]);
+
+            if (syncErrors.length > 0) {
+                setSyncStatus('error', syncErrors.join(' • '));
+            } else {
+                setSyncStatus('success');
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initDashboard);
+        } else {
+            initDashboard();
+        }
+    </script>
+</body>
+</html>
+```
