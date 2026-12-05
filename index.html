@@ -268,8 +268,8 @@
             <!-- Card Competições da Temporada -->
             <div class="bg-slate-900/90 border border-slate-800/90 rounded-2xl p-4 shadow-md space-y-4">
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-full bg-[#003399] border border-blue-400/30 flex items-center justify-center font-extrabold text-xs text-white shrink-0">
-                        CEC
+                    <div class="w-10 h-10 rounded-xl bg-slate-950/90 border border-blue-500/30 flex items-center justify-center p-1.5 shrink-0 shadow-inner">
+                        <img src="https://a.espncdn.com/i/teamlogos/soccer/500/2022.png" alt="Cruzeiro Esporte Clube" class="w-full h-full object-contain">
                     </div>
                     <div>
                         <h2 class="text-sm font-extrabold text-white">Competições da Temporada</h2>
@@ -1417,40 +1417,108 @@
         let cruzeiroCupData = {};
 
         const CRU_LEAGUES = [
-            { slug: 'bra.1', key: 'brasileirao', name: 'Brasileirão Série A', short: 'Brasileirão' },
-            { slug: 'bra.copa_do_brasil', key: 'copa_brasil', name: 'Copa do Brasil', short: 'Copa do Brasil' },
-            { slug: 'conmebol.libertadores', key: 'libertadores', name: 'CONMEBOL Libertadores', short: 'Libertadores' },
-            { slug: 'conmebol.sudamericana', key: 'sulamericana', name: 'CONMEBOL Sul-Americana', short: 'Sul-Americana' },
-            { slug: 'bra.camp.mineiro', key: 'mineiro', name: 'Campeonato Mineiro', short: 'Mineiro' }
+            { key: 'brasileirao', slug: 'bra.1', name: 'Campeonato Brasileiro Série A', short: 'Brasileirão' },
+            { key: 'libertadores', slug: 'conmebol.libertadores', name: 'CONMEBOL Libertadores', short: 'Libertadores' },
+            { key: 'sulamericana', slug: 'conmebol.sudamericana', name: 'CONMEBOL Sul-Americana', short: 'Sul-Americana' },
+            { key: 'copa_brasil', slug: 'bra.copa_do_brazil', name: 'Copa do Brasil', short: 'Copa do Brasil' },
+            { key: 'mineiro', slug: 'bra.camp.mineiro', name: 'Campeonato Mineiro', short: 'Mineiro' }
         ];
 
         function translateLeagueName(raw = '', slug = '') {
-            if (slug === 'bra.1') return 'Brasileirão Série A';
-            if (slug === 'bra.copa_do_brasil') return 'Copa do Brasil';
-            if (slug === 'conmebol.libertadores') return 'CONMEBOL Libertadores';
-            if (slug === 'conmebol.sudamericana') return 'CONMEBOL Sul-Americana';
-            if (slug === 'bra.camp.mineiro') return 'Campeonato Mineiro';
+            const s = (slug || '').toLowerCase();
             const l = (raw || '').toLowerCase();
-            if (l.includes('brasileiro') || l.includes('serie a')) return 'Brasileirão Série A';
-            if (l.includes('copa do brasil')) return 'Copa do Brasil';
-            if (l.includes('libertadores')) return 'CONMEBOL Libertadores';
-            if (l.includes('sudamericana') || l.includes('sul-americana')) return 'CONMEBOL Sul-Americana';
-            if (l.includes('mineiro')) return 'Campeonato Mineiro';
-            return raw || 'Temporada';
+            if (s === 'bra.1' || l.includes('brasileiro') || l.includes('serie a')) return 'Campeonato Brasileiro Série A';
+            if (s === 'conmebol.libertadores' || l.includes('libertadores')) return 'CONMEBOL Libertadores';
+            if (s === 'conmebol.sudamericana' || l.includes('sudamericana') || l.includes('sul-americana')) return 'CONMEBOL Sul-Americana';
+            if (s === 'bra.copa_do_brazil' || s === 'bra.copa_do_brasil' || l.includes('copa do brasil') || l.includes('copa do brazil')) return 'Copa do Brasil';
+            if (s === 'bra.camp.mineiro' || l.includes('mineiro')) return 'Campeonato Mineiro';
+            return raw || 'Competição Oficial';
         }
 
-        function translateRoundName(raw = '') {
-            const l = (raw || '').toLowerCase();
-            if (!l) return 'Fase Oficial';
-            if (l.includes('group')) return 'Fase de Grupos';
-            if (l.includes('round of 16')) return 'Oitavas de Final';
-            if (l.includes('quarter')) return 'Quartas de Final';
+        // Escudos alternativos para clubes menores que a ESPN não hospeda
+        const CUSTOM_TEAM_LOGOS = {
+            'betim': 'https://ssl.gstatic.com/onebox/media/sports/logos/optimized/d6JVrza_AUl11TqoxX-Hbg_500x500.png',
+            'pouso alegre': 'https://ssl.gstatic.com/onebox/media/sports/logos/optimized/tuJNqEe81IR_a01SNlK68g_500x500.png',
+            'athletic': 'https://ssl.gstatic.com/onebox/media/sports/logos/optimized/S9CYRaQLMRSpASVWqjl17A_500x500.png',
+            'uberlandia': 'https://ssl.gstatic.com/onebox/media/sports/logos/optimized/aAOQiCjNxB-XrsVLPs9A8g_500x500.png',
+            'democrata': 'https://ssl.gstatic.com/onebox/media/sports/logos/optimized/twM1KSyg1AfIYal17xWZAQ_500x500.png',
+            'tombense': 'https://ssl.gstatic.com/onebox/media/sports/logos/optimized/hVv2tWVGqcgg_W-j_oputw_500x500.png'
+        };
+
+        function normalizeClubKey(name = '') {
+            return (name || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .trim();
+        }
+
+        function getCustomClubLogo(name = '') {
+            const norm = normalizeClubKey(name);
+            for (const [key, url] of Object.entries(CUSTOM_TEAM_LOGOS)) {
+                if (norm.includes(key)) return url;
+            }
+            return '';
+        }
+
+        function buildShieldFallbackDataUri(name = '') {
+            const parts = (name || 'FC').trim().split(/\s+/).filter(Boolean);
+            const abbr = parts.length >= 2
+                ? (parts[0][0] + parts[1][0]).toUpperCase()
+                : (parts[0] || 'FC').slice(0, 2).toUpperCase();
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path d="M20 3L6 8.5V19C6 27.8 11.9 35.1 20 37.5C28.1 35.1 34 27.8 34 19V8.5L20 3Z" fill="#1e293b" stroke="#475569" stroke-width="2"/><text x="20" y="23.5" text-anchor="middle" fill="#cbd5e1" font-family="Inter,Arial,sans-serif" font-size="11.5" font-weight="800">${abbr}</text></svg>`;
+            return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+        }
+
+        function resolveTeamLogo(teamObj = {}) {
+            const name = teamObj.shortDisplayName || teamObj.displayName || '';
+            const custom = getCustomClubLogo(name);
+            if (teamObj.logos && teamObj.logos[0] && teamObj.logos[0].href) return teamObj.logos[0].href;
+            if (teamObj.logo) return teamObj.logo;
+            if (custom) return custom;
+            if (teamObj.id) return `https://a.espncdn.com/i/teamlogos/soccer/500/${teamObj.id}.png`;
+            return buildShieldFallbackDataUri(name);
+        }
+
+        function handleTeamLogoError(imgEl, teamName = '') {
+            const stage = Number(imgEl.dataset.fallbackStage || '0');
+            if (stage === 0) {
+                const custom = getCustomClubLogo(teamName);
+                if (custom && imgEl.src !== custom) {
+                    imgEl.dataset.fallbackStage = '1';
+                    imgEl.src = custom;
+                    return;
+                }
+            }
+            imgEl.onerror = null;
+            imgEl.src = buildShieldFallbackDataUri(teamName);
+        }
+
+        function translateRoundName(raw = '', leagueKey = '') {
+            const l = (raw || '').toLowerCase().trim();
+            if (!l || /^(1st|2nd|first|second)\s+leg$/i.test(l)) {
+                return leagueKey === 'mineiro' ? '1ª Fase' : 'Fase Oficial';
+            }
+            if (l.includes('round of 16') || l.includes('oitavas')) return 'Oitavas de Final';
+            if (l.includes('quarter') || l.includes('quartas')) return 'Quartas de Final';
             if (l.includes('semi')) return 'Semifinal';
-            if (l.includes('final')) return 'Final';
-            if (l.includes('third')) return '3ª Fase';
-            if (l.includes('second')) return '2ª Fase';
-            if (l.includes('first')) return '1ª Fase';
+            if (l.includes('final') && !l.includes('quarter') && !l.includes('semi')) return 'Final';
+            if (l.includes('fourth') || l.includes('4th') || l.includes('4ª')) return '4ª Fase';
+            if (l.includes('third') || l.includes('3rd') || l.includes('3ª')) return '3ª Fase';
+            if (l.includes('second round') || l.includes('2nd round') || l.includes('2ª')) return '2ª Fase';
+            if (l.includes('first round') || l.includes('1st round') || l.includes('1ª')) return '1ª Fase';
+            if (l.includes('preliminary') || l.includes('qualifying') || l.includes('playoff')) return 'Fase Preliminar';
+            if (l.includes('group') || l.includes('grupo')) return 'Fase de Grupos';
+            if (l.includes('regular season') || l.includes('first stage') || l.includes('1st phase') || l.includes('league')) {
+                return leagueKey === 'mineiro' ? '1ª Fase' : 'Fase de Grupos';
+            }
             return raw;
+        }
+
+        function isGroupOrRegularPhase(roundLabel = '', leagueKey = '') {
+            if (leagueKey === 'copa_brasil') return false;
+            const l = (roundLabel || '').toLowerCase();
+            return l.includes('grupo') || (leagueKey === 'mineiro' && l.includes('1ª fase'));
         }
 
         function parseCruzeiroMatch(ev, leagueMeta) {
@@ -1459,13 +1527,7 @@
             const home = competitors.find(c => c.homeAway === 'home') || competitors[0] || {};
             const away = competitors.find(c => c.homeAway === 'away') || competitors[1] || {};
 
-            const getLogo = (c) => {
-                const t = c.team || {};
-                if (t.logos && t.logos[0] && t.logos[0].href) return t.logos[0].href;
-                if (t.logo) return t.logo;
-                if (t.id) return `https://a.espncdn.com/i/teamlogos/soccer/500/${t.id}.png`;
-                return 'https://placehold.co/64x64/1e293b/94a3b8?text=FC';
-            };
+            const getLogo = (c) => resolveTeamLogo(c.team || {});
 
             const scoreVal = (c) => {
                 if (c.score === undefined || c.score === null) return null;
@@ -1476,6 +1538,11 @@
             const isCruHome = String(home.team?.id || home.id) === CRUZEIRO_ID;
             const stState = comp.status?.type?.state || ev.status?.type?.state || 'pre';
             const dt = new Date(ev.date);
+            const rawNote = (comp.notes?.[0]?.headline || '').trim();
+            const rawSeasonType = (ev.seasonType?.name || '').trim();
+            // Ignora "1st Leg" / "2nd Leg" como nome da fase para não quebrar o agrupamento Ida/Volta
+            const cleanNote = /^(1st|2nd|first|second)\s+leg$/i.test(rawNote) ? '' : rawNote;
+            const roundSource = rawSeasonType || cleanNote;
 
             return {
                 id: ev.id,
@@ -1483,7 +1550,7 @@
                 state: stState,
                 leagueKey: leagueMeta.key,
                 leagueName: translateLeagueName(ev.league?.name || leagueMeta.name, leagueMeta.slug),
-                round: translateRoundName(ev.seasonType?.name || comp.notes?.[0]?.headline || ''),
+                round: translateRoundName(roundSource, leagueMeta.key),
                 venue: comp.venue?.fullName || '',
                 isCruHome,
                 home: {
@@ -1543,8 +1610,77 @@
                 renderCruzeiroLastMatch(finished.length ? finished[finished.length - 1] : null);
                 renderCruzeiroNextMatch(upcoming.length ? upcoming[0] : null);
                 renderCruzeiroCompTabs();
+
+                // 3. Busca tabela de classificação dos grupos (Libertadores, Sul-Americana e Mineiro)
+                fetchCruzeiroCupStandings(seasonYear);
             } catch (err) {
                 console.error('Erro Cruzeiro:', err);
+            }
+        }
+
+        function translateGroupTitle(raw = '', leagueKey = '') {
+            const t = (raw || '').trim();
+            if (!t) return leagueKey === 'mineiro' ? 'Tabela • 1ª Fase' : 'Tabela • Fase de Grupos';
+            const groupMatch = t.match(/group\s+([a-z0-9]+)/i);
+            if (groupMatch) return `Classificação • Grupo ${groupMatch[1].toUpperCase()}`;
+            if (/grupo\s+[a-z0-9]+/i.test(t)) return `Classificação • ${t}`;
+            return leagueKey === 'mineiro' ? 'Classificação • 1ª Fase' : 'Classificação • Fase de Grupos';
+        }
+
+        async function fetchCruzeiroCupStandings(seasonYear) {
+            const keysWithGroups = ['libertadores', 'sulamericana', 'mineiro'].filter(k => cruzeiroCupData[k]);
+            if (!keysWithGroups.length) return;
+
+            await Promise.all(keysWithGroups.map(async (key) => {
+                const slug = cruzeiroCupData[key].meta.slug;
+                try {
+                    let res = await fetch(`https://site.api.espn.com/apis/v2/sports/soccer/${slug}/standings?season=${seasonYear}`);
+                    let data = res.ok ? await res.json() : null;
+                    if (!data || (!data.children?.length && !data.standings?.entries?.length)) {
+                        res = await fetch(`https://site.api.espn.com/apis/v2/sports/soccer/${slug}/standings`);
+                        data = res.ok ? await res.json() : null;
+                    }
+                    if (!data) return;
+
+                    let groups = Array.isArray(data.children) && data.children.length ? data.children : [];
+                    // Desdobra níveis extras caso venha aninhado
+                    if (groups.length && !groups[0].standings && Array.isArray(groups[0].children)) {
+                        groups = groups.flatMap(g => g.children || []);
+                    }
+
+                    let targetGroup = groups.find(g =>
+                        (g.standings?.entries || []).some(e => String(e.team?.id) === CRUZEIRO_ID)
+                    );
+                    let entries = targetGroup?.standings?.entries || data.standings?.entries || [];
+                    if (!entries.length && groups.length) {
+                        targetGroup = groups[0];
+                        entries = targetGroup.standings?.entries || [];
+                    }
+
+                    if (entries.length) {
+                        const getNumStat = (entry, name) => {
+                            const st = (entry.stats || []).find(s => s.name === name);
+                            return st ? Number(st.value ?? st.displayValue ?? 0) : 0;
+                        };
+                        const sortedEntries = [...entries].sort((a, b) => {
+                            const ptsDiff = getNumStat(b, 'points') - getNumStat(a, 'points');
+                            if (ptsDiff !== 0) return ptsDiff;
+                            const winsDiff = getNumStat(b, 'wins') - getNumStat(a, 'wins');
+                            if (winsDiff !== 0) return winsDiff;
+                            return getNumStat(b, 'pointDifferential') - getNumStat(a, 'pointDifferential');
+                        });
+                        cruzeiroCupData[key].groupTable = {
+                            title: translateGroupTitle(targetGroup?.name || '', key),
+                            entries: sortedEntries
+                        };
+                    }
+                } catch (e) {
+                    console.warn(`Aviso tabela ${slug}:`, e);
+                }
+            }));
+
+            if (activeCruzeiroComp !== 'brasileirao') {
+                renderCruzeiroActivePanel();
             }
         }
 
@@ -1729,7 +1865,7 @@
             tabsEl.innerHTML = allTabs.map(t => {
                 const isActive = t.key === activeCruzeiroComp;
                 return `
-                    <button type="button" onclick="switchCruzeiroComp('${t.key}')" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
+                    <button type="button" onclick="switchCruzeiroComp('${t.key}')" class="flex-1 py-2 px-2 sm:px-3 rounded-lg text-[11px] sm:text-xs font-bold whitespace-nowrap transition-all ${
                         isActive ? 'bg-[#003399] text-white shadow-sm' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
                     }">
                         ${t.label}
@@ -1743,6 +1879,126 @@
         function switchCruzeiroComp(key) {
             activeCruzeiroComp = key;
             renderCruzeiroCompTabs();
+        }
+
+        function renderCupMatchRow(match, leftTag = '') {
+            const dt = match.date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+            const isFinished = match.state === 'post';
+
+            let scoreCls = 'text-slate-300 bg-slate-800/80 border-slate-700/70';
+            if (isFinished) {
+                const cruS = Number(match.isCruHome ? match.home.score : match.away.score);
+                const oppS = Number(match.isCruHome ? match.away.score : match.home.score);
+                if (!isNaN(cruS) && !isNaN(oppS)) {
+                    if (cruS > oppS) scoreCls = 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30';
+                    else if (cruS < oppS) scoreCls = 'text-rose-300 bg-rose-500/15 border-rose-500/30';
+                    else scoreCls = 'text-slate-200 bg-slate-800 border-slate-700';
+                }
+            }
+
+            const centerText = isFinished
+                ? `${match.home.score}×${match.away.score}`
+                : match.date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+            return `
+                <div class="flex items-center gap-1.5 text-xs bg-slate-900/70 rounded-lg px-2.5 py-2">
+                    <span class="text-[9px] font-extrabold uppercase text-slate-400 w-9 shrink-0 text-left whitespace-nowrap">${leftTag}</span>
+                    <div class="flex-1 grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 min-w-0">
+                        <div class="flex items-center justify-end gap-1.5 min-w-0">
+                            <span class="truncate text-right ${match.isCruHome ? 'text-white font-bold' : 'text-slate-300 font-medium'}">${match.home.name}</span>
+                            <img src="${match.home.logo}" alt="" onerror="handleTeamLogoError(this, '${match.home.name.replace(/'/g, "\\'")}')" class="w-4 h-4 object-contain shrink-0">
+                        </div>
+                        <span class="w-10 text-center py-0.5 rounded-md text-[11px] font-extrabold border tabular-nums shrink-0 ${scoreCls}">${centerText}</span>
+                        <div class="flex items-center justify-start gap-1.5 min-w-0">
+                            <img src="${match.away.logo}" alt="" onerror="handleTeamLogoError(this, '${match.away.name.replace(/'/g, "\\'")}')" class="w-4 h-4 object-contain shrink-0">
+                            <span class="truncate text-left ${!match.isCruHome ? 'text-white font-bold' : 'text-slate-300 font-medium'}">${match.away.name}</span>
+                        </div>
+                    </div>
+                    <span class="text-[10px] text-slate-500 tabular-nums w-9 shrink-0 text-right">${dt}</span>
+                </div>
+            `;
+        }
+
+        function renderCupGroupTable(groupTable, leagueKey) {
+            if (!groupTable || !groupTable.entries || !groupTable.entries.length) return '';
+
+            const getStat = (entry, name) => {
+                const st = (entry.stats || []).find(s => s.name === name);
+                return st ? (st.displayValue ?? st.value ?? '0') : '0';
+            };
+
+            const rowsHtml = groupTable.entries.map((entry, idx) => {
+                const pos = idx + 1;
+                const team = entry.team || {};
+                const teamName = team.shortDisplayName || team.displayName || '';
+                const isCru = String(team.id) === CRUZEIRO_ID;
+                const logo = resolveTeamLogo(team);
+                const pts = getStat(entry, 'points');
+                const gp = getStat(entry, 'gamesPlayed');
+                const w = getStat(entry, 'wins');
+                const d = getStat(entry, 'ties');
+                const l = getStat(entry, 'losses');
+                const gd = getStat(entry, 'pointDifferential');
+
+                let zoneColor = 'bg-transparent';
+                if (leagueKey === 'libertadores') {
+                    if (pos <= 2) zoneColor = 'bg-blue-500';
+                    else if (pos === 3) zoneColor = 'bg-emerald-400';
+                } else if (leagueKey === 'sulamericana') {
+                    if (pos === 1) zoneColor = 'bg-blue-500';
+                    else if (pos === 2) zoneColor = 'bg-sky-400';
+                } else if (leagueKey === 'mineiro') {
+                    if (pos === 1) zoneColor = 'bg-blue-500';
+                }
+
+                return `
+                    <tr class="${isCru ? 'bg-[#003399]/35 font-bold' : 'hover:bg-slate-900/60'}">
+                        <td class="py-2 pl-2 pr-0.5 text-center relative tabular-nums ${isCru ? 'text-white' : 'text-slate-400'}">
+                            <span class="absolute left-0 top-1 bottom-1 w-1 rounded-r ${zoneColor}"></span>
+                            ${pos}º
+                        </td>
+                        <td class="py-2 px-1">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <img src="${logo}" alt="${teamName}" onerror="handleTeamLogoError(this, '${teamName.replace(/'/g, "\\'")}')" class="w-4 h-4 object-contain shrink-0">
+                                <span class="truncate ${isCru ? 'text-white font-extrabold' : 'text-slate-200'}">${teamName}</span>
+                            </div>
+                        </td>
+                        <td class="py-2 px-0.5 text-center font-extrabold text-white tabular-nums">${pts}</td>
+                        <td class="py-2 px-0.5 text-center text-slate-400 tabular-nums">${gp}</td>
+                        <td class="py-2 px-0.5 text-center text-slate-300 tabular-nums">${w}</td>
+                        <td class="py-2 px-0.5 text-center text-slate-400 tabular-nums">${d}</td>
+                        <td class="py-2 px-0.5 text-center text-slate-400 tabular-nums">${l}</td>
+                        <td class="py-2 pl-0.5 pr-2 text-right tabular-nums ${Number(gd) > 0 ? 'text-emerald-400' : (Number(gd) < 0 ? 'text-rose-400' : 'text-slate-400')}">${gd}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            return `
+                <div class="rounded-xl border border-slate-800/90 bg-slate-950/60 p-3 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-sky-400">${groupTable.title}</h3>
+                    </div>
+                    <div class="overflow-hidden rounded-lg border border-slate-800/80 bg-slate-950/70">
+                        <table class="w-full text-left border-collapse table-fixed">
+                            <thead>
+                                <tr class="border-b border-slate-800 text-[10px] font-bold uppercase text-slate-400 bg-slate-900/80">
+                                    <th class="py-2 pl-2 pr-0.5 w-7 text-center">#</th>
+                                    <th class="py-2 px-1">Clube</th>
+                                    <th class="py-2 px-0.5 w-7 text-center text-white">P</th>
+                                    <th class="py-2 px-0.5 w-6 text-center">J</th>
+                                    <th class="py-2 px-0.5 w-6 text-center">V</th>
+                                    <th class="py-2 px-0.5 w-6 text-center">E</th>
+                                    <th class="py-2 px-0.5 w-6 text-center">D</th>
+                                    <th class="py-2 pl-0.5 pr-2 w-8 text-right">SG</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-800/60 text-xs">
+                                ${rowsHtml}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
         }
 
         function renderCruzeiroActivePanel() {
@@ -1764,38 +2020,16 @@
                 return;
             }
 
-            const groupMatches = cup.matches.filter(m => m.round.toLowerCase().includes('grupo'));
-            const knockoutMatches = cup.matches.filter(m => !m.round.toLowerCase().includes('grupo'));
+            const groupMatches = cup.matches
+                .filter(m => isGroupOrRegularPhase(m.round, cup.meta.key))
+                .sort((a, b) => b.date - a.date);
+            const knockoutMatches = cup.matches
+                .filter(m => !isGroupOrRegularPhase(m.round, cup.meta.key));
 
             let html = '';
 
-            if (groupMatches.length) {
-                html += `
-                    <div class="rounded-xl border border-slate-800/90 bg-slate-950/60 p-3 space-y-2">
-                        <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-sky-400">Fase de Grupos</h3>
-                        <div class="divide-y divide-slate-800/70">
-                            ${groupMatches.map(m => {
-                                const opp = m.isCruHome ? m.away : m.home;
-                                const dt = m.date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-                                const score = m.state === 'post' ? `${m.home.score} × ${m.away.score}` : dt;
-                                return `
-                                    <div class="py-2 flex items-center justify-between gap-2 text-xs">
-                                        <div class="flex items-center gap-2 min-w-0">
-                                            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${m.isCruHome ? 'bg-blue-500/20 text-blue-300' : 'bg-slate-800 text-slate-400'}">${m.isCruHome ? 'Casa' : 'Fora'}</span>
-                                            <img src="${opp.logo}" alt="${opp.name}" onerror="this.style.display='none'" class="w-4 h-4 object-contain shrink-0">
-                                            <span class="text-slate-200 font-semibold truncate">${opp.name}</span>
-                                        </div>
-                                        <span class="font-extrabold tabular-nums text-white shrink-0">${score}</span>
-                                    </div>
-                                `;
-                            }).join('')}
-                        </div>
-                    </div>
-                `;
-            }
-
+            // 1. Mata-Mata sempre no TOPO (fases mais recentes primeiro)
             if (knockoutMatches.length) {
-                // Agrupa confrontos de Ida/Volta por adversário + fase
                 const ties = [];
                 knockoutMatches.forEach(m => {
                     const opp = m.isCruHome ? m.away : m.home;
@@ -1804,8 +2038,14 @@
                     else ties.push({ oppId: opp.id, opp, round: m.round, legs: [m] });
                 });
 
-                html += ties.map(tie => {
+                // Ordena confrontos pelo jogo mais recente (topo -> mais novo)
+                ties.forEach(tie => {
                     tie.legs.sort((a, b) => a.date - b.date);
+                    tie.latestDate = tie.legs[tie.legs.length - 1].date;
+                });
+                ties.sort((a, b) => b.latestDate - a.latestDate);
+
+                html += ties.map(tie => {
                     let cruAgg = 0, oppAgg = 0, finishedCount = 0;
                     tie.legs.forEach(leg => {
                         if (leg.state === 'post') {
@@ -1815,35 +2055,61 @@
                         }
                     });
                     const showAgg = tie.legs.length > 1 && finishedCount > 0;
+                    const aggCls = cruAgg > oppAgg
+                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                        : (cruAgg < oppAgg ? 'bg-rose-500/15 text-rose-300 border-rose-500/30' : 'bg-slate-800 text-slate-200 border-slate-700');
+
+                    // Etiqueta Ida/Volta cronológica, exibindo o mais recente (Volta) em cima
+                    const labeledLegs = tie.legs.map((leg, i) => ({
+                        leg,
+                        tag: tie.legs.length > 1 ? (i === 0 ? 'Ida' : 'Volta') : 'Único'
+                    })).reverse();
 
                     return `
-                        <div class="rounded-xl border border-slate-800/90 bg-slate-950/60 p-3 space-y-2">
+                        <div class="rounded-xl border border-slate-800/90 bg-slate-950/60 p-3 space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="text-[11px] font-extrabold uppercase tracking-wider text-blue-400">${tie.round}</span>
-                                ${showAgg ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-200 tabular-nums">Agregado: ${cruAgg} × ${oppAgg}</span>` : ''}
+                                ${showAgg ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border tabular-nums ${aggCls}">Agregado: ${cruAgg} × ${oppAgg}</span>` : ''}
                             </div>
                             <div class="space-y-1.5">
-                                ${tie.legs.map((leg, i) => {
-                                    const dt = leg.date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-                                    const legLabel = tie.legs.length > 1 ? (i === 0 ? 'Ida' : 'Volta') : 'Jogo Único';
-                                    return `
-                                        <div class="flex items-center justify-between gap-2 text-xs bg-slate-900/70 rounded-lg px-2.5 py-2">
-                                            <div class="flex items-center gap-1.5 min-w-0">
-                                                <span class="text-[9px] font-bold uppercase text-slate-400 w-9 shrink-0">${legLabel}</span>
-                                                <img src="${leg.home.logo}" alt="" onerror="this.style.display='none'" class="w-4 h-4 object-contain shrink-0">
-                                                <span class="truncate text-slate-200 font-semibold">${leg.home.name}</span>
-                                                <span class="font-extrabold text-white tabular-nums px-1">${leg.state === 'post' ? `${leg.home.score}×${leg.away.score}` : '×'}</span>
-                                                <span class="truncate text-slate-200 font-semibold">${leg.away.name}</span>
-                                                <img src="${leg.away.logo}" alt="" onerror="this.style.display='none'" class="w-4 h-4 object-contain shrink-0">
-                                            </div>
-                                            <span class="text-[10px] text-slate-400 tabular-nums shrink-0">${dt}</span>
-                                        </div>
-                                    `;
-                                }).join('')}
+                                ${labeledLegs.map(({ leg, tag }) => renderCupMatchRow(leg, tag)).join('')}
                             </div>
                         </div>
                     `;
                 }).join('');
+            }
+
+            // 2. Tabela da Fase de Grupos / 1ª Fase logo acima dos resultados da fase de grupos (entre playoffs e grupos)
+            if (cup.groupTable) {
+                html += renderCupGroupTable(cup.groupTable, cup.meta.key);
+            }
+
+            // 3. Fase de Grupos / 1ª Fase abaixo da tabela (jogos mais recentes no topo do bloco)
+            if (groupMatches.length) {
+                const phaseTitle = cup.meta.key === 'mineiro' ? '1ª Fase' : 'Fase de Grupos';
+                let wins = 0, draws = 0, losses = 0;
+                groupMatches.forEach(m => {
+                    if (m.state !== 'post') return;
+                    const cruS = Number(m.isCruHome ? m.home.score : m.away.score);
+                    const oppS = Number(m.isCruHome ? m.away.score : m.home.score);
+                    if (isNaN(cruS) || isNaN(oppS)) return;
+                    if (cruS > oppS) wins++;
+                    else if (cruS < oppS) losses++;
+                    else draws++;
+                });
+                const hasSummary = (wins + draws + losses) > 0;
+
+                html += `
+                    <div class="rounded-xl border border-slate-800/90 bg-slate-950/60 p-3 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-sky-400">${phaseTitle}</h3>
+                            ${hasSummary ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800/90 text-slate-300 tabular-nums">${wins}V • ${draws}E • ${losses}D</span>` : ''}
+                        </div>
+                        <div class="space-y-1.5">
+                            ${groupMatches.map((m, i) => renderCupMatchRow(m, `J${groupMatches.length - i}`)).join('')}
+                        </div>
+                    </div>
+                `;
             }
 
             dynPanel.innerHTML = html;
